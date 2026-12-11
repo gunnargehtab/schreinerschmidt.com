@@ -49,7 +49,7 @@
     "@playwright/test": "1.65.1",
     "@types/node": "26.6.6",
     "@types/three": "0.187.0",
-    "chrome-launcher": "1.2.2",
+    "chrome-launcher": "1.2.3",
     "fast-check": "4.11.0",
     "html-validate": "11.21.1",
     "lighthouse": "13.5.0",
