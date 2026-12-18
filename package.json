@@ -38,7 +38,7 @@
     "@astrojs/markdown-satteri": "0.4.10",
     "@astrojs/sitemap": "3.7.6",
     "@fontsource-variable/fraunces": "5.3.1",
-    "@fontsource-variable/red-hat-display": "5.3.0",
+    "@fontsource-variable/red-hat-display": "5.3.1",
     "astro": "7.4.13",
     "roughjs": "4.6.6",
     "three": "0.187.0"
