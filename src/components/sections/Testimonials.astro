@@ -54,7 +54,7 @@ const pending = (t: Testimonial) => t.data.permission !== 'erteilt' || t.data.re
         <span>{profileHref ? <a href={profileHref} rel="noopener">{countText}</a> : countText} {standText}</span>
       </p>
     )}
-    <ul class="testimonials__list list-plain hairline-grid" aria-label={label}>
+    <ul class="testimonials__list list-plain hairline-grid reveal" aria-label={label}>
       {shown.map((t) => (
         <li class="testimonials__item">
           <figure class="testimonials__figure" data-review={pending(t) ? t.data.review.status : undefined}>
@@ -115,6 +115,40 @@ const pending = (t: Testimonial) => t.data.permission !== 'erteilt' || t.data.re
       fill: currentColor;
     }
 
+    /* The five stars appear one after the other, once (triggered tier only). */
+    @media (prefers-reduced-motion: no-preference) {
+      @supports (animation-trigger: --t play-once) {
+        .testimonials__stars {
+          timeline-trigger: --stars view() entry 60% exit 100%;
+          trigger-scope: --stars;
+        }
+
+        .testimonials__star {
+          animation-name: star-in;
+          animation-duration: var(--dur-2);
+          animation-timing-function: var(--ease-out);
+          animation-fill-mode: both;
+          animation-trigger: --stars play-once;
+        }
+
+        .testimonials__star:nth-child(2) {
+          animation-delay: 70ms;
+        }
+
+        .testimonials__star:nth-child(3) {
+          animation-delay: 140ms;
+        }
+
+        .testimonials__star:nth-child(4) {
+          animation-delay: 210ms;
+        }
+
+        .testimonials__star:nth-child(5) {
+          animation-delay: 280ms;
+        }
+      }
+    }
+
     .testimonials__list {
       --cols: 1;
       display: grid;
@@ -156,6 +190,13 @@ const pending = (t: Testimonial) => t.data.permission !== 'erteilt' || t.data.re
       .testimonials__list {
         --cols: 3;
       }
+    }
+  }
+
+  @keyframes star-in {
+    from {
+      opacity: 0;
+      scale: 0.4;
     }
   }
 </style>

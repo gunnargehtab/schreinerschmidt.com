@@ -387,6 +387,24 @@
       center / contain no-repeat;
   }
 
+  /* The tick is drawn from left to right when the option is checked. The pseudo-element is larger
+     than the box, so clipping to its own edges keeps the overshoot. */
+  @media (prefers-reduced-motion: no-preference) {
+    .choice-group--cards .choice:has(:checked)::after {
+      animation: choice-tick var(--dur-2) var(--ease-pencil) backwards;
+    }
+  }
+
+  @keyframes choice-tick {
+    from {
+      clip-path: inset(0 80% 0 0);
+    }
+
+    to {
+      clip-path: inset(0);
+    }
+  }
+
   .field--bool .choice {
     padding-inline: 0;
   }

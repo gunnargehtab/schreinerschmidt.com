@@ -258,5 +258,72 @@ const rangeId = `${id}-range`;
       font-size: var(--step--1);
       color: var(--ink-muted);
     }
+
+    /*
+     * Motion (§5 "BeforeAfter"). Buttons and arrow keys slide the divider; while the range is
+     * pressed (dragging, track click) it follows the pointer without delay. `--pos` stays an
+     * unregistered property, so the two things that depend on it move, not the property.
+     */
+    @media (prefers-reduced-motion: no-preference) {
+      .ba[data-enhanced] .ba__before {
+        transition: clip-path var(--dur-3) var(--ease-out);
+      }
+
+      .ba[data-enhanced] .ba__divider {
+        transition: inset-inline-start var(--dur-3) var(--ease-out);
+      }
+
+      .ba[data-enhanced] .ba__stage:has(.ba__range:active) :is(.ba__before, .ba__divider) {
+        transition: none;
+      }
+
+      /* One-time hint that the divider can be dragged: 50 % → 58 % → 44 % → back. */
+      @supports (animation-trigger: --t play-once) {
+        .ba[data-enhanced] .ba__stage {
+          timeline-trigger: --ba-hint view() entry 60% exit 100%;
+          trigger-scope: --ba-hint;
+        }
+
+        .ba[data-enhanced] :is(.ba__before, .ba__divider) {
+          animation-duration: 1.4s;
+          animation-timing-function: var(--ease-in-out);
+          animation-trigger: --ba-hint play-once;
+        }
+
+        .ba[data-enhanced] .ba__before {
+          animation-name: ba-hint-clip;
+        }
+
+        .ba[data-enhanced] .ba__divider {
+          animation-name: ba-hint-divider;
+        }
+
+        /* Touching the slider or a button ends the hint (a zero duration leaves nothing to replay). */
+        .ba[data-enhanced]:has(:focus, :active) :is(.ba__before, .ba__divider) {
+          animation-duration: 0s;
+        }
+      }
+    }
+  }
+
+  /* No `from` / `to`: the hint starts and ends on the position given by --pos. */
+  @keyframes ba-hint-clip {
+    35% {
+      clip-path: inset(0 42% 0 0);
+    }
+
+    70% {
+      clip-path: inset(0 56% 0 0);
+    }
+  }
+
+  @keyframes ba-hint-divider {
+    35% {
+      inset-inline-start: 58%;
+    }
+
+    70% {
+      inset-inline-start: 44%;
+    }
   }
 </style>

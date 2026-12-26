@@ -91,12 +91,48 @@ const inServices = inSection(pathname, SERVICES_HREF);
       color: var(--accent);
     }
 
-    .nav__link[aria-current='page'],
-    .nav__trigger[data-section='current'] {
-      text-decoration: underline;
-      text-decoration-color: var(--accent);
-      text-decoration-thickness: 2px;
-      text-underline-offset: 0.45em;
+    /*
+     * Pencil underline (§5 "SiteHeader"): draws in from the left and leaves to the right, because
+     * the origin switches with the state. A border, so forced colours keep it.
+     */
+    .nav__link,
+    .nav__trigger {
+      position: relative;
+    }
+
+    .nav__link::after,
+    .nav__trigger::after {
+      content: '';
+      position: absolute;
+      inset-inline: var(--space-2xs);
+      inset-block-start: calc(50% + 0.8em);
+      border-block-start: 2px solid var(--accent);
+      pointer-events: none;
+      scale: 0 1;
+      transform-origin: right;
+    }
+
+    .nav__link:focus-visible::after,
+    .nav__trigger:focus-visible::after,
+    .nav__link[aria-current='page']::after,
+    .nav__trigger[data-section='current']::after {
+      scale: 1;
+      transform-origin: left;
+    }
+
+    @media (hover: hover) {
+      .nav__link:hover::after,
+      .nav__trigger:hover::after {
+        scale: 1;
+        transform-origin: left;
+      }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .nav__link::after,
+      .nav__trigger::after {
+        transition: scale var(--dur-2) var(--ease-out);
+      }
     }
 
     .nav__trigger {

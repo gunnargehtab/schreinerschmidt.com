@@ -82,7 +82,7 @@ const careersMark = marked(copy.careersTeaser.review);
       <h2 id="werte-title" class="visually-hidden">
         Unsere Werte
       </h2>
-      <ul class="values list-plain hairline-grid" aria-label="Unsere Werte" data-review={valuesMark}>
+      <ul class="values list-plain hairline-grid reveal" aria-label="Unsere Werte" data-review={valuesMark}>
         {copy.values.map((value) => (
           <li class="values__item">
             <div class="values__sketch" aria-hidden="true">
@@ -217,6 +217,29 @@ const careersMark = marked(copy.careersTeaser.review);
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
       border-block-start: var(--rule);
       border-inline-start: var(--rule);
+    }
+
+    /* Column count of the auto-fit grid above, for the reveal stagger. */
+    .values {
+      --cols: 1;
+    }
+
+    @container section (inline-size >= 30rem) {
+      .values {
+        --cols: 2;
+      }
+    }
+
+    @container section (inline-size >= 45rem) {
+      .values {
+        --cols: 3;
+      }
+    }
+
+    @container section (inline-size >= 60rem) {
+      .values {
+        --cols: 4;
+      }
     }
 
     .values__item {

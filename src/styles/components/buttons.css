@@ -29,9 +29,18 @@
     transition:
       background-color var(--dur-1),
       color var(--dur-1),
-      border-color var(--dur-1),
-      box-shadow var(--dur-1) var(--ease-out),
-      translate var(--dur-1) var(--ease-out);
+      border-color var(--dur-1);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .btn {
+      transition:
+        background-color var(--dur-1),
+        color var(--dur-1),
+        border-color var(--dur-1),
+        box-shadow var(--dur-1) var(--ease-out),
+        translate var(--dur-1) var(--ease-out);
+    }
   }
 
   /* Cap-height trimming makes the padding optically equal; the padding compensates for the trim. */
@@ -46,6 +55,17 @@
     color: var(--_ink-hover);
     background-color: var(--_bg-hover);
     border-color: var(--_border-hover);
+  }
+
+  /*
+   * Hover lifts a filled button off the stack: it moves up and the shadow grows by the same amount.
+   * Buttons without a shadow (secondary, ghost, more contrast) stay where they are.
+   */
+  @media (prefers-reduced-motion: no-preference) and (hover: hover) and (not (prefers-contrast: more)) and (not (forced-colors: active)) {
+    .btn:not(.btn--secondary, .btn--ghost, :disabled, [aria-disabled='true'], :active):hover {
+      translate: -0.125rem -0.125rem;
+      box-shadow: 0.375rem 0.375rem 0 var(--ink-a10);
+    }
   }
 
   /* Pressed: the sheet sits down on the stack. */

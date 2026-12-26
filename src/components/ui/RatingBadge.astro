@@ -30,8 +30,11 @@ const STAR = 'M12 2.6l2.8 6 6.5.8-4.8 4.5 1.3 6.5L12 17.2l-5.8 3.2 1.3-6.5L2.7 9
 <p class:list={['rating-badge', className]}>
   <span class="rating-badge__value">{value}</span>
   <svg class="rating-badge__stars" viewBox="0 0 120 24" width="120" height="24" aria-hidden="true" focusable="false">
+    {/* The group places the star; the path is free to scale around its own centre. */}
     {[0, 1, 2, 3, 4].map((i) => (
-      <path d={STAR} transform={`translate(${i * 24} 0)`} data-empty={i >= full ? '' : undefined} />
+      <g transform={`translate(${i * 24} 0)`}>
+        <path d={STAR} data-empty={i >= full ? '' : undefined} />
+      </g>
     ))}
   </svg>
   <span class="visually-hidden">von 5 Sternen</span>
@@ -82,6 +85,42 @@ const STAR = 'M12 2.6l2.8 6 6.5.8-4.8 4.5 1.3 6.5L12 17.2l-5.8 3.2 1.3-6.5L2.7 9
       stroke: var(--line-strong);
     }
 
+    /* The five stars appear one after the other, once (triggered tier only). */
+    @media (prefers-reduced-motion: no-preference) {
+      @supports (animation-trigger: --t play-once) {
+        .rating-badge__stars {
+          timeline-trigger: --badge-stars view() entry 60% exit 100%;
+          trigger-scope: --badge-stars;
+        }
+
+        .rating-badge__stars path {
+          transform-box: fill-box;
+          transform-origin: center;
+          animation-name: badge-star-in;
+          animation-duration: var(--dur-2);
+          animation-timing-function: var(--ease-out);
+          animation-fill-mode: both;
+          animation-trigger: --badge-stars play-once;
+        }
+
+        .rating-badge__stars g:nth-child(2) path {
+          animation-delay: 70ms;
+        }
+
+        .rating-badge__stars g:nth-child(3) path {
+          animation-delay: 140ms;
+        }
+
+        .rating-badge__stars g:nth-child(4) path {
+          animation-delay: 210ms;
+        }
+
+        .rating-badge__stars g:nth-child(5) path {
+          animation-delay: 280ms;
+        }
+      }
+    }
+
     .rating-badge__meta {
       flex: 1 1 14rem;
       min-inline-size: 0;
@@ -92,6 +131,13 @@ const STAR = 'M12 2.6l2.8 6 6.5.8-4.8 4.5 1.3 6.5L12 17.2l-5.8 3.2 1.3-6.5L2.7 9
         fill: CanvasText;
         stroke: CanvasText;
       }
+    }
+  }
+
+  @keyframes badge-star-in {
+    from {
+      opacity: 0;
+      scale: 0.4;
     }
   }
 </style>
