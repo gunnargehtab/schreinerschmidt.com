@@ -27,7 +27,7 @@ const title = `${copy.seo.title}: ${TYP_LABELS[typ]}`;
   crumbs={[{ label: 'Konfigurator', href: 'konfigurator/' }, { label: TYP_LABELS[typ] }]}
 >
   <link slot="head" rel="stylesheet" href={asset('konfigurator/bedingungen.css')} />
-  <div class="stack stack--xs" slot="lead">
+  <div class="stack" slot="lead">
     <Lead hero={copy.hero} />
   </div>
   <Wizard typ={typ} />

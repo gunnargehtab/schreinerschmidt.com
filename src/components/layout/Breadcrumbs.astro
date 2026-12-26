@@ -40,6 +40,8 @@ const items: Crumb[] = [{ label: 'Startseite', href: '' }, ...trail];
     .breadcrumbs ol {
       display: flex;
       flex-wrap: wrap;
+      /* The padded links sit lower in their items than the plain current title. */
+      align-items: baseline;
       gap: 0 var(--space-2xs);
     }
 

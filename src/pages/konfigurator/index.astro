@@ -14,7 +14,7 @@ const copy = await getPageCopy('konfigurator', konfiguratorSchema);
 
 <PageLayout title={copy.seo.title} description={copy.seo.description} heading={copy.hero.h1}>
   <link slot="head" rel="stylesheet" href={asset('konfigurator/bedingungen.css')} />
-  <div class="stack stack--xs" slot="lead">
+  <div class="stack" slot="lead">
     <Lead hero={copy.hero} />
   </div>
   <Wizard />

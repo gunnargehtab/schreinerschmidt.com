@@ -44,7 +44,7 @@ const status = marked(next);
         </li>
       </ul>
       {USES_ASSISTANT ? (
-        <div class="stack stack--xs prose" data-timeline="live">
+        <div class="prose" data-timeline="live">
           <h2>{nextLive.h2}</h2>
           <ol>
             {nextLive.steps.map((step) => {
@@ -65,7 +65,7 @@ const status = marked(next);
           </ol>
         </div>
       ) : (
-        <div class="stack stack--xs prose">
+        <div class="prose">
           <h2>{next.h2}</h2>
           <ol>
             {next.steps.map((step) => (
