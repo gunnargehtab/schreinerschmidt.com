@@ -4,7 +4,7 @@ _Owner walkthrough script (German). Used live with Ulf Schmidt to get sign-off o
 
 **Dauer:** etwa 30–40 Minuten.
 **Ziel:** Ulf sieht jede Seite einmal, bestätigt oder korrigiert die markierten Angaben und sagt, was er uns noch schickt.
-**Vorbereitung:** Laptop mit Chrome (oder Safari) und ein Smartphone; beide mit Internet. Diese Datei ausgedruckt oder auf dem zweiten Bildschirm. Antworten direkt in die ☐-Kästen eintragen.
+**Vorbereitung:** Laptop mit Chrome (am besten Version 160 oder neuer, dort laufen alle Animationen; sonst Safari) und ein Smartphone; beide mit Internet. Diese Datei ausgedruckt oder auf dem zweiten Bildschirm. Antworten direkt in die ☐-Kästen eintragen.
 
 Alle Pfade stehen relativ zur Demo-Adresse: `https://gunnargehtab.github.io/schreinerschmidt.com/`.
 

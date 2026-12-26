@@ -404,10 +404,10 @@ Browsers today: Chrome/Edge 155, Safari 27, Firefox 157.
 
 | Technique | Where | Support | Fallback |
 |---|---|---|---|
-| **Cross-document View Transitions** (`@view-transition`, `view-transition-class`, types via `pageswap`/`pagereveal` + Navigation API) | Every navigation: card→detail morphs (`proj-<slug>`, `hero-media-<service>`), persistent header, title swap, direction-aware slides | Chrome, Safari 18.2+ | Instant navigation (Firefox) |
+| **Cross-document View Transitions** (`@view-transition`, `view-transition-class`, types via `pageswap`/`pagereveal` + Navigation API) | Every navigation: card→detail morphs (`proj-<slug>`, `hero-media-<service>`), persistent header, title swap, direction-aware slides | Chrome, Safari 18.2+, Firefox 162 | Instant navigation (older versions) |
 | Same-document View Transitions | Referenzen filter, lightbox, theme switch, wizard steps | All three | Instant |
-| **Scroll-driven animations** (`view()`, `scroll()`, `timeline-scope`) | Pictures that follow the scroll: hero inset → full-bleed, sketch → photo wipe, opening cabinet, growing Jahresringe, header condensing | Chrome, Safari 26+ | Finished state (Firefox) |
-| **Scroll-triggered animations** (`animation-trigger`, `timeline-trigger`; since 2026-12-26) | Content that plays once: card reveals with `sibling-index()` stagger, sketch draw-on, `@property` count-up counters, Masslinien, rating stars | Chrome, Edge 146+ | Short scroll-driven range (Safari 26+), finished state (Firefox) |
+| **Scroll-driven animations** (`view()`, `scroll()`, `timeline-scope`) | Pictures that follow the scroll: hero inset → full-bleed, sketch → photo wipe, opening cabinet, growing Jahresringe, header condensing | Chrome, Safari 26+, Firefox 159+ | Finished state (older versions) |
+| **Scroll-triggered animations** (`animation-trigger`, `timeline-trigger`; since 2026-12-26) | Content that plays once: card reveals with `sibling-index()` stagger, sketch draw-on, `@property` count-up counters, Masslinien, rating stars | Chrome, Edge 160+ (146–158 crash, design-system §10) | Short scroll-driven range (Safari 26+, Firefox 159+, older Chrome), finished state (older versions) |
 | **Speculation Rules** (inline, `prerender` moderate) | All internal links except `konfigurator/*` (prefetch only) and `*/danke/` | Chrome | Normal navigation |
 | Popover API + `@starting-style` + `allow-discrete` | Mobile nav sheet, Leistungen dropdown, theme picker, jargon tips | All | — |
 | Invoker commands (`commandfor`/`command`) + `popovertarget` | Navigation, lightbox, dialogs | All current; `popovertarget` covers older Safari without JS | 0.4 KB JS for dialogs |
@@ -428,7 +428,7 @@ Browsers today: Chrome/Edge 155, Safari 27, Firefox 157.
 - **CSS carousels:** there are only 3 testimonials, so a grid works better, and the controls are Chrome-only.
 - **WebGPU:** +75–110 KB gz for no visual gain in this scene. The renderer adapter allows a switch later.
 - **Other features with too little support:** interest invokers, `if()`, typed `attr()`, `@function`, `random()`, `reading-flow`, JPEG XL, `@scope` for critical styles.
-- **Reversed on 2026-12-26: scroll-triggered animations.** They were on this list for thin support. As a progressive enhancement they replace scroll-scrubbed content, which left cards half faded and counters on wrong figures whenever a visitor stopped scrolling (design-system §0.9, §6 "Engine tiers"). Without support nothing is lost. To undo: delete the triggered tier and drop the negated half of the fallback gate.
+- **Reversed on 2026-12-26: scroll-triggered animations.** They were on this list for thin support. As a progressive enhancement they replace scroll-scrubbed content, which left cards half faded and counters on wrong figures whenever a visitor stopped scrolling (design-system §0.9, §6 "Engine tiers"). Without support nothing is lost. They run from Chrome 160 on, because 146–158 crash on them (design-system §10). To undo: delete the triggered tier and drop the negated half of the fallback gate.
 
 **Motion rules (non-negotiable):**
 - **Finished state by default.** Base CSS always renders the end state. Hidden start states exist only inside `@keyframes` (`fill-mode: both`), within `@media (prefers-reduced-motion: no-preference)` plus `@supports (animation-timeline: …)` or `@supports (animation-trigger: …)`. Use the animation longhands: the shorthand resets the timeline and the trigger (design-system §6).
@@ -810,7 +810,7 @@ No framework; custom elements and event delegation.
 1. **Locally:** `npm run verify` runs format, `astro check`, unit tests, the base-path build, dist tests and html-validate, Playwright (chromium/firefox/webkit, mobile, no-JS, axe in light and dark), and the internal link check.
 2. **Pages emulation:** `npm run build && npm run serve` → `http://localhost:4173/schreinerschmidt.com/`.
    - **Chrome/Edge:** view transitions, scroll-driven animations, and DevTools → Application → Speculative loads.
-   - **Firefox:** the fallback reference; everything must be visible.
+   - **Firefox:** view transitions and the scrubbed fallback (since 159 it has scroll-driven animations); everything must be visible.
    - Keyboard-only.
    - NVDA.
 3. **Lighthouse:** `npm run build:audit && npm run lighthouse`, checked against the targets above.

@@ -557,12 +557,12 @@ All inside NP (`prefers-reduced-motion: no-preference`).
 
 | Tier | Gate | Engines (December 2026) | What runs |
 |---|---|---|---|
-| **Triggered** | `@supports (animation-trigger: --t play-once) and (timeline-trigger: --t view() entry min(1%, 1px))` | Chrome, Edge 146+ | Content: time-based, once, always finishes |
-| **Scrubbed fallback** | `@supports (animation-timeline: view()) and (not (…))` with the whole condition above negated | Safari 26+ | The same keyframes on a **short** range that ends in the lowest seventh of the viewport (`entry 0% cover 14%`), so text is solid where it is read. Counters, stars and the before/after hint are left out. |
-| **Scenes** | `@supports (animation-timeline: view())` | Chrome, Edge, Safari 26+ | Scrubbed pictures: hero frame, header, wipe, cabinet, rings |
-| **None** | — | Firefox | Finished state |
+| **Triggered** | `@supports (animation-trigger: --t play-once) and (timeline-trigger: --t view() entry min(1%, 1px)) and (corner: 0)` | Chrome, Edge 160+ | Content: time-based, once, always finishes |
+| **Scrubbed fallback** | `@supports (animation-timeline: view()) and (not (…))` with the whole condition above negated | Safari 26+, Firefox 159+, Chrome and Edge 115–159 | The same keyframes on a **short** range that ends in the lowest seventh of the viewport (`entry 0% cover 14%`), so text is solid where it is read. Counters, stars and the before/after hint are left out. |
+| **Scenes** | `@supports (animation-timeline: view())` | All of the above | Scrubbed pictures: hero frame, header, wipe, cabinet, rings |
+| **None** | — | Older versions | Finished state |
 
-The triggered gate asks for **both halves** of a trigger: an engine that attached the animation but never fired it would leave content hidden. `tests/e2e/motion-tiers.spec.ts` checks in the built CSS that the two content gates exclude each other.
+The triggered gate asks for **both halves** of a trigger: an engine that attached the animation but never fired it would leave content hidden. **`corner` is not used on the site.** It shipped with Chrome 160 and keeps older versions out of the gate, because triggers crash Chrome 146–158 (§10). `tests/e2e/motion-tiers.spec.ts` checks in the built CSS that the two content gates exclude each other.
 
 ```css
 /* Triggered: the item is its own trigger. */
@@ -591,7 +591,7 @@ The triggered gate asks for **both halves** of a trigger: an engine that attache
 
 | Animation | Technique | Gate | Fallback |
 |---|---|---|---|
-| Page transition (forward/back/lateral) | Cross-document view transitions + types | NP | Instant (Firefox) |
+| Page transition (forward/back/lateral) | Cross-document view transitions + types | NP | Instant (older engines) |
 | Persistent header | `site-header` (group not animated, `z-index: 100`) | same | — |
 | Title swap | `page-title`, class `title`, natural-size snapshots | same | — |
 | Card → detail morph | `proj-<slug>`, `hero-media-<slug>`, class `media` | same | Crossfade |
@@ -801,12 +801,14 @@ The triggered gate asks for **both halves** of a trigger: an engine that attache
   - Asset paths must include the base path.
 
 ## 9. Browser-support quick matrix (Chrome 155 / Safari 27 / Firefox 157)
+The three rows on motion were checked again on 2026-12-26 with Chrome 146–161 and Firefox 162.
+
 
 | Feature | Support |
 |---|---|
-| Cross-document VT | Chrome, Safari 18.2+; Firefox no → instant |
-| Scroll-driven animations | Chrome, Safari 26+; Firefox flag only → finished state |
-| Scroll-triggered animations (`animation-trigger`, `timeline-trigger`, `trigger-scope`) | Chrome, Edge 146+ only; Safari → short scrubbed fallback; Firefox → finished state |
+| Cross-document VT | Chrome, Safari 18.2+, Firefox (162 yes, 157 no) → instant |
+| Scroll-driven animations | Chrome 115+, Safari 26+, Firefox 159+; older → finished state |
+| Scroll-triggered animations (`animation-trigger`, `timeline-trigger`, `trigger-scope`) | Chrome, Edge 146+; used from 160 on (§10 "Triggers crash Chrome 146–158"); every other engine → short scrubbed fallback |
 | `appearance: base-select` | Chrome, Safari 27; Firefox → styled native select |
 | `dialog closedby` | Chrome, Firefox; Safari → JS backdrop click |
 | `interpolate-size` | Chrome only |
@@ -818,7 +820,7 @@ The triggered gate asks for **both halves** of a trigger: an engine that attache
 | `hyphenate-limit-chars` | Chrome, Firefox; Safari → `-webkit-hyphenate-limit-*` |
 
 **Testing:**
-- Firefox is the "everything visible without the fancy layers" reference.
+- Engines without scroll-driven animations are the "everything visible without the fancy layers" reference. Since Firefox 159 no engine in CI is one, so Chromium plays it with the gates closed (`tests/e2e/motion-reduced.spec.ts`, "older engines").
 - Playwright `emulateMedia` covers reducedMotion, colorScheme and forcedColors.
 
 ## 10. Risks
@@ -828,6 +830,10 @@ The triggered gate asks for **both halves** of a trigger: an engine that attache
   - `animation` written after `animation-timeline`.
   - Math (`calc()`, `min()`) in `animation-range` (unsupported in Safari 26, which falls back to the full range). Write plain ranges first and put the math behind `@supports (animation-range-start: entry calc(1rem + 1%))`. A plain declaration in front of it is no fallback when the math holds a `var()`: it only turns invalid at computed-value time (`Jahresringe.astro`).
   - A trigger without its negated twin (§6 "Engine tiers"): Safari would lose the effect, or Chrome would run both.
+- **Triggers crash Chrome 146–158** (found by CI on 2026-12-26; the tab dies with "Aw, Snap!"). It takes an animation that waits for a trigger, inside a size container whose query flips between two layout passes of one frame: Chrome resolves the style twice and then looks for a trigger that is gone. The grid of `.section` causes such flips at window widths just above a container breakpoint; Home crashed at 1024–1036 px and 1092–1104 px.
+  - Tested with the official builds of every version from 146 to 161: 146–158 and early 159 crash, 159.0.8154.59 and later do not. Hence `(corner: 0)` in the gate, and no trigger outside it.
+  - Chromium fixed the same crash for `@starting-style` (bug 579050373). Before changing the gate, load the pages in the oldest Chrome it lets in, at every width.
+- **Inherited properties in nested animations** need an explicit end keyframe. The tree rings are nested groups that animate `visibility`; returning to the inherited value left most of them hidden in Firefox 162, which keeps the value from when the parent was still hidden.
 - **Pinned scene:** content taller than the stage would be cut off. Hence the `min-height` gate, and the stage may never be taller than `100svh` minus the header.
 - **Focus obscured by the sticky header:** `scroll-padding-block-start` + a constant sticky height. The demo banner is not sticky, and the nav sheet closes on `focusout`.
 - **LCP:** never animate the hero photo's opacity. Fraunces uses `optional`.

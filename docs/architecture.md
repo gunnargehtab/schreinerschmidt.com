@@ -35,7 +35,7 @@ This document is the authoritative technical reference. It complements `docs/pla
 | Group | Packages |
 |---|---|
 | runtime | astro 7.3.8; @astrojs/sitemap 3.7.4; @astrojs/markdown-satteri 0.4.3; three 0.186.1; @fontsource-variable/red-hat-display 5.3.0; @fontsource-variable/fraunces 5.3.0; roughjs 4.6.6 (build-time only) |
-| dev | typescript **6.0.3**; @astrojs/check 0.9.10; @types/three 0.186.0; @types/node 24.x; sharp 0.35.5; vitest 5.0.3; fast-check 4.10.2; @playwright/test 1.64.0; @axe-core/playwright 4.13.0; html-validate 11.16.2; linkinator 8.1.0; node-html-parser 9.0.4; lighthouse 13.5.0; chrome-launcher 1.2.2; svgo 4.1.0; prettier 3.9.9; prettier-plugin-astro 1.1.1 |
+| dev | typescript **6.0.3**; @astrojs/check 0.9.10; @types/three 0.186.0; @types/node 24.x; sharp 0.35.5; vitest 5.0.3; fast-check 4.10.2; @playwright/test 1.66.1 (Chrome 161: the triggered motion needs 160+); @axe-core/playwright 4.13.0; html-validate 11.16.2; linkinator 8.1.0; node-html-parser 9.0.4; lighthouse 13.5.0; chrome-launcher 1.2.2; svgo 4.1.0; prettier 3.9.9; prettier-plugin-astro 1.1.1 |
 
 **Support files:**
 - `.nvmrc`: `24`.
@@ -459,7 +459,7 @@ jobs:
 **What the e2e tests check:**
 - **axe** on every page from `dist/**/index.html` + `404.html` (meta-refresh pages skipped), in light and dark, with tags `wcag2a/aa`, `wcag21a/aa`, `wcag22aa`.
 - **Keyboard:** skip link, visible focus, Esc closes the popover.
-- **Motion** (`motion-*.spec.ts`, design-system §6): at every resting position no visible card is transparent and no counter shows a wrong figure; after a full scroll nothing is pending; reduced motion, print and Firefox show the finished state (every catalogue element is listed in `motion-reduced.spec.ts`); the scenes at their start, middle and end; the pinned stage never cuts off its content.
+- **Motion** (`motion-*.spec.ts`, design-system §6): at every resting position no visible card is transparent and no counter shows a wrong figure; after a full scroll nothing is pending; reduced motion, print and engines without scroll-driven animations show the finished state (every catalogue element is listed in `motion-reduced.spec.ts`); the scenes at their start, middle and end; the pinned stage never cuts off its content.
 - **Zero third parties:** every request is same-origin, `data:` or `blob:`; `context.cookies()` is `[]`; storage stays empty until the user toggles something; no `securitypolicyviolation` events.
 
 **Dist tests** (Vitest project `dist`, using node-html-parser):
