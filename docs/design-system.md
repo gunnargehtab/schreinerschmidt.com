@@ -335,10 +335,11 @@ Example: `--space-s: clamp(1rem, 0.9167rem + 0.3704vw, 1.25rem)`. Generate the r
   - `tokens/{color,type,space,motion}.css`
   - `base.css`
   - `layout.css`
-  - `components/{buttons,forms,mass}.css`
+  - `components/{buttons,forms,gallery,mass,sketch,review}.css`
   - `utilities.css`
-  - `motion.css`
+  - `motion.css`, `motion-sketch.css`
   - `print.css`
+  - `configurator.css` (imports `components/{configurator,configurator-js}.css`): the wizard's own entry, imported by the two wizard pages only. Inside `global.css` it cost every other page 3.4 KB gz. The pages import it **after** their layout, because it refines rules of the same weight in `components/forms.css`.
 - **Import order (load-bearing):** every layout (`BaseLayout`, `PageLayout`, `LegalLayout`) imports `../styles/global.css` as its **first** frontmatter import. Astro orders a page's CSS by cumulative import index, so a later import would let a component's `@layer components {}` block land first and demote that layer.
 - **Lists without bullets:** use `.list-plain`, which keeps Safari's list semantics through `list-style-type: ''`, instead of `role="list"`, which html-validate rejects as redundant.
 - **Global vs scoped:**
@@ -459,7 +460,7 @@ A short workshop clip behind the home panorama, if the owner shoots one (docs/ow
 ### ProcessSteps
 - **Markup:** `<ol role="list">` with 5 `<li>`: number (`aria-hidden`), sketch, h3, p.
 - **Desktop:** 5 columns with subgrid. The `ol` is the trigger: its Maßlinie (`::before`) draws in 1.2 s, and each step appears as the line reaches it (`sibling-index()` × 180 ms). Then the step's drawing goes to work (§3 "Moving parts").
-- **Mobile:** a vertical line that follows the reader (scrubbed: a half line is a progress line; its tip stays at 70 % of the window height); each step is its own trigger.
+- **Mobile:** a vertical line that follows the reader (scrubbed: a half line is a progress line; its tip stays at 70 % of the window height). It is drawn in pieces, one from each number to the next (`li::before`, each on its own view timeline), so it ends at the last number. Each step is its own trigger.
 - **Fallback:** the full line, static.
 
 ### Faq
@@ -556,10 +557,12 @@ All inside NP (`prefers-reduced-motion: no-preference`).
 
 | Tier | Gate | Engines (December 2026) | What runs |
 |---|---|---|---|
-| **Triggered** | `@supports (animation-trigger: --t play-once)` | Chrome, Edge 146+ | Content: time-based, once, always finishes |
-| **Scrubbed fallback** | `@supports (animation-timeline: view()) and (not (animation-trigger: --t play-once))` | Safari 26+ | The same keyframes on a **short** range that ends in the lowest seventh of the viewport (`entry 0% cover 14%`), so text is solid where it is read. Counters, stars and the before/after hint are left out. |
+| **Triggered** | `@supports (animation-trigger: --t play-once) and (timeline-trigger: --t view() entry min(1%, 1px))` | Chrome, Edge 146+ | Content: time-based, once, always finishes |
+| **Scrubbed fallback** | `@supports (animation-timeline: view()) and (not (…))` with the whole condition above negated | Safari 26+ | The same keyframes on a **short** range that ends in the lowest seventh of the viewport (`entry 0% cover 14%`), so text is solid where it is read. Counters, stars and the before/after hint are left out. |
 | **Scenes** | `@supports (animation-timeline: view())` | Chrome, Edge, Safari 26+ | Scrubbed pictures: hero frame, header, wipe, cabinet, rings |
 | **None** | — | Firefox | Finished state |
+
+The triggered gate asks for **both halves** of a trigger: an engine that attached the animation but never fired it would leave content hidden. `tests/e2e/motion-tiers.spec.ts` checks in the built CSS that the two content gates exclude each other.
 
 ```css
 /* Triggered: the item is its own trigger. */
@@ -580,6 +583,7 @@ All inside NP (`prefers-reduced-motion: no-preference`).
 - **Names:** triggers `--reveal`, `--sketch`, `--mass`, `--process`, `--stats`; view timelines `--sketch`, `--mass`, `--sp`, `--stage`, `--m1` … `--m8`; registered properties `--n`, `--sketch-delay`, `--open`, `--rings-at`, `--rings-next`. Component triggers: `--ba-hint`, `--stars`, `--badge-stars`. A trigger or timeline that repeats on the page is scoped with `trigger-scope` on the element that defines it.
 - **Pending items** are paused on their first keyframe. A page that doesn't scroll still fires its triggers; content that was jumped over plays when it is scrolled to; print and reduced motion switch the animation off.
 - **Never pending:** the LCP image, and the first row of a grid that can hold it (the first three cards on `/referenzen/`).
+- **Keyboard:** a card with the focus is solid. Links in `.reveal` cards carry `scroll-margin-block-end: 4rem`, more than the 3.5rem that start a card, so focusing a link scrolls its card past the trigger. In the scrubbed fallback the card that holds the focus drops its animation. **Never** put `scroll-padding-block-end` on the page for this: view timelines subtract it from the window, so every trigger and scene would move.
 - **Referenzen filter:** a card that comes back from `display: none` would start pending inside the view transition. `referenzen-filter.ts` therefore removes `.reveal` from the list on the first `change`, and a list that is already filtered (`?kategorie=…`, or without JS) takes no part in the reveal (CSS in `FilterBar.astro`).
 
 ### Catalogue
@@ -617,10 +621,10 @@ All inside NP (`prefers-reduced-motion: no-preference`).
 | Details | `::details-content` + `interpolate-size` | NP | Instant |
 
 **Hard rules:**
-- No `opacity: 0` or other start state in base styles. **One exception:** closed popovers (`:not(:popover-open)`, which are `display: none` anyway) carry `opacity: 0` for the reduce-safe fade, gated by `@supports (transition-behavior: allow-discrete)`.
+- No `opacity: 0` or other start state in base styles. **Two exceptions**, neither of them content: closed popovers (`:not(:popover-open)`, which are `display: none` anyway) carry `opacity: 0` for the reduce-safe fade, gated by `@supports (transition-behavior: allow-discrete)`; the crop marks of a project card are hover decoration and rest at `opacity: 0`.
 - **Use longhands** for scroll-driven and triggered animations (`animation-name`, `-duration`, `-timing-function`, `-fill-mode`, then `animation-timeline` or `animation-trigger`). Astro's lightningcss folds a following `animation-timeline` into the `animation` shorthand, where it is reset-only, so browsers drop it (found in Phase 1). It also moves the shorthand behind `animation-trigger`, which the shorthand resets.
 - **A hover replay is appended** to the animation list (§3 "Draw-on"), never swapped in.
-- Allowed non-compositor exceptions: `stroke-dashoffset` (small SVGs), `clip-path` (hero frame; before/after on a click, a key press or its hint; the 36 px configurator tick), `inset-inline-start` of the before/after divider, counters, details `block-size`, the header hairline `border-block-end-color`.
+- Allowed non-compositor exceptions: `stroke-dashoffset` (small SVGs), `clip-path` (hero frame; before/after on a click, a key press or its hint; the 36 px configurator tick), `inset-inline-start` of the before/after divider, counters, details `block-size`, the header hairline `border-block-end-color`, and on small SVGs the opening cabinet (`--open`, one registered number for its four parts) and the Jahresringe (`visibility` of a year before it grows, `stroke` and `stroke-width` of a milestone ring).
 - **Under reduced motion** only colour/opacity fades ≤ `--dur-2` may run (popover fade, chip and in-page-nav colours); `tests/e2e/motion-reduced.spec.ts` enforces this on every page type.
 - **View-transition exits and entries:** a named element with no counterpart on the other page (`::view-transition-old/new(*.media|*.title):only-child`) uses the root's direction keyframes, so it leaves and arrives with its page instead of fading in place.
 
@@ -667,8 +671,10 @@ All inside NP (`prefers-reduced-motion: no-preference`).
 ### Scroll-driven patterns
 ```css
 @media (prefers-reduced-motion: no-preference) { @supports (animation-timeline: scroll()) {
-  .hero__media { animation: hero-open linear both; animation-timeline: scroll(root); animation-range: 0 50svh; }
-  .site-header .wordmark { animation: shrink linear both; animation-timeline: scroll(root); animation-range: 0 6rem; transform-origin: left center; }
+  /* Longhands, never the shorthand (hard rules above). */
+  .hero__media, .site-header .wordmark { animation-timing-function: linear; animation-fill-mode: both; animation-timeline: scroll(root); }
+  .hero__media { animation-name: hero-open; animation-range: 0 50svh; }
+  .site-header .wordmark { animation-name: shrink; animation-range: 0 6rem; transform-origin: left center; }
 }}
 .hero__media { clip-path: inset(0 max(var(--gutter), (100% - var(--content)) / 2)); }
 @keyframes hero-open { to { clip-path: inset(0 0); } }
@@ -724,6 +730,8 @@ All inside NP (`prefers-reduced-motion: no-preference`).
 | **First load** | **≈ 150–210 KB** |
 | Full scroll | ≈ 500 KB |
 
+**Document size:** all CSS is inline, so HTML + CSS decide how soon the page and its LCP image start. Keep the gzipped Home document below about **43,000 bytes** (it is 42,000). The first two network round trips carry 30 TCP segments, about 43,800 bytes with the response headers. When the motion work briefly took the document past that, the LCP rose from 1.88 s to 2.03 s, over the 2.0 s target (Lighthouse, mobile, audit build, 2026-12-26).
+
 ## 8. Page compositions
 
 ### Home
@@ -735,7 +743,7 @@ All inside NP (`prefers-reduced-motion: no-preference`).
    - CTAs: "In 3 Minuten zum Angebot" / "Referenzen ansehen".
    - RatingBadge.
    - The h1 accent carries the headline Maßlinie (§5 Heroes).
-   - Panoramic photo, framed and opening on scroll, with Maßlinie annotations and a Schriftfeld caption.
+   - Panoramic photo, framed and opening on scroll, with Maßlinie annotations and a Schriftfeld caption. The annotations keep the light theme's colours in both themes (`color-scheme: light`): the photo doesn't change, and the pale red of the dark theme disappears on wood.
    - Mobile: 4:5 crop with stacked CTAs.
 3. **Stats:** years since 2010 (computed), 115 reviews, 5,0 (static). Counters.
 4. **Leistungen:** 7 ServiceCards in a hairline grid (4+3 on desktop, 2 on tablet, horizontal on mobile), with draw-on and stagger.
@@ -768,7 +776,7 @@ All inside NP (`prefers-reduced-motion: no-preference`).
   - PageHero with Ulf's portrait (sketch over photo).
   - 4 values with sketches; full-bleed team photo (needs consent).
   - Jahresringe: sticky rings on the left, an `<ol>` of `<time>` milestones on the right; on mobile, small rings above the list.
-    - **Growth (scene):** the tree grows with the reader. The rings of the years up to and including a milestone are one group and grow (from the inside out, one after the other) on the view timeline of that milestone, as it crosses a line at 68 % of the window height; the milestone's own ring, the last of the group, turns red. Only the pith is there at the start. The years are nested in the SVG and each has two scales that cancel; taking one away puts the year on the ring before it (`src/lib/rings.ts`), so every scroll position shows whole rings.
+    - **Growth (scene):** the tree grows with the reader. The rings of the years up to and including a milestone are one group and grow (from the inside out, one after the other; in engines without math in `animation-range`, §10, all at once) on the view timeline of that milestone, as it crosses a line at 68 % of the window height; the milestone's own ring, the last of the group, turns red. Only the pith is there at the start. The years are nested in the SVG and each has two scales that cancel; taking one away puts the year on the ring before it (`src/lib/rings.ts`), so every scroll position shows whole rings.
     - Below 48rem the rings are not sticky and leave the screen before the list arrives, so there all rings grow on the figure's own timeline and are complete by `cover 45%`.
   - Stats, careers teaser, CTA.
 - **Karriere:**
@@ -818,8 +826,8 @@ All inside NP (`prefers-reduced-motion: no-preference`).
 - **`@supports` gating mistakes:**
   - A hidden start state outside keyframes.
   - `animation` written after `animation-timeline`.
-  - `calc()` in `animation-range` (unsupported in Safari 26, which falls back to the full range).
-  - A trigger without the `not (animation-trigger …)` twin: Safari would lose the effect, or Chrome would run both.
+  - Math (`calc()`, `min()`) in `animation-range` (unsupported in Safari 26, which falls back to the full range). Write plain ranges first and put the math behind `@supports (animation-range-start: entry calc(1rem + 1%))`. A plain declaration in front of it is no fallback when the math holds a `var()`: it only turns invalid at computed-value time (`Jahresringe.astro`).
+  - A trigger without its negated twin (§6 "Engine tiers"): Safari would lose the effect, or Chrome would run both.
 - **Pinned scene:** content taller than the stage would be cut off. Hence the `min-height` gate, and the stage may never be taller than `100svh` minus the header.
 - **Focus obscured by the sticky header:** `scroll-padding-block-start` + a constant sticky height. The demo banner is not sticky, and the nav sheet closes on `focusout`.
 - **LCP:** never animate the hero photo's opacity. Fraunces uses `optional`.

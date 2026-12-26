@@ -428,12 +428,12 @@ Browsers today: Chrome/Edge 155, Safari 27, Firefox 157.
 - **CSS carousels:** there are only 3 testimonials, so a grid works better, and the controls are Chrome-only.
 - **WebGPU:** +75–110 KB gz for no visual gain in this scene. The renderer adapter allows a switch later.
 - **Other features with too little support:** interest invokers, `if()`, typed `attr()`, `@function`, `random()`, `reading-flow`, JPEG XL, `@scope` for critical styles.
-- **Reversed on 2026-12-26: scroll-triggered animations.** They were on this list for thin support. As a progressive enhancement they replace scroll-scrubbed content, which left cards half faded and counters on wrong figures whenever a visitor stopped scrolling (design-system §0.9, §6 "Engine tiers"). Without support nothing is lost. To undo: delete the triggered tier and drop the `not (animation-trigger …)` half of the fallback gate.
+- **Reversed on 2026-12-26: scroll-triggered animations.** They were on this list for thin support. As a progressive enhancement they replace scroll-scrubbed content, which left cards half faded and counters on wrong figures whenever a visitor stopped scrolling (design-system §0.9, §6 "Engine tiers"). Without support nothing is lost. To undo: delete the triggered tier and drop the negated half of the fallback gate.
 
 **Motion rules (non-negotiable):**
 - **Finished state by default.** Base CSS always renders the end state. Hidden start states exist only inside `@keyframes` (`fill-mode: both`), within `@media (prefers-reduced-motion: no-preference)` plus `@supports (animation-timeline: …)` or `@supports (animation-trigger: …)`. Use the animation longhands: the shorthand resets the timeline and the trigger (design-system §6).
 - **Never hide content while loading.** The LCP image's visibility is never animated. No preloaders, no artificial delays, and nothing loops or autoplays longer than 5 s.
-- **Compositor-friendly properties only** (opacity, transform). Allowed exceptions: `stroke-dashoffset` on small SVGs, the hero `clip-path`, the counters, details `block-size`, and since 2026-12-26 the before/after divider (on a click, a key press or its one-time hint) and the 36 px configurator tick.
+- **Compositor-friendly properties only** (opacity, transform). Allowed exceptions: `stroke-dashoffset` on small SVGs, the hero `clip-path`, the counters, details `block-size`, and since 2026-12-26 the before/after divider (on a click, a key press or its one-time hint), the 36 px configurator tick, and two small SVGs: the opening cabinet and the colour of the milestone rings (design-system §6 "Hard rules").
 - **View-transition naming:**
   - Names come from `src/lib/vt.ts`, a per-page registry that **throws on duplicates** and only emits ASCII idents.
   - Direction types (forward / back / lateral, from URL depth) are set by a hashed inline head script.
