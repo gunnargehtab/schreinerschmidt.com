@@ -35,7 +35,9 @@ This document is the authoritative technical reference. It complements `docs/pla
 | Group | Packages |
 |---|---|
 | runtime | astro 7.3.8; @astrojs/sitemap 3.7.4; @astrojs/markdown-satteri 0.4.3; three 0.186.1; @fontsource-variable/red-hat-display 5.3.0; @fontsource-variable/fraunces 5.3.0; roughjs 4.6.6 (build-time only) |
-| dev | typescript **6.0.3**; @astrojs/check 0.9.10; @types/three 0.186.0; @types/node 24.x; sharp 0.35.5; vitest 5.0.3; fast-check 4.10.2; @playwright/test 1.66.1 (Chrome 161: the triggered motion needs 160+); @axe-core/playwright 4.13.0; html-validate 11.16.2; linkinator 8.1.0; node-html-parser 9.0.4; lighthouse 13.5.0; chrome-launcher 1.2.2; svgo 4.1.0; prettier 3.9.9; prettier-plugin-astro 1.1.1 |
+| dev | typescript **6.0.3**; @astrojs/check 0.9.10; @types/three 0.186.0; @types/node 24.x; sharp 0.35.5; vitest 5.0.3; fast-check 4.10.2; @playwright/test 1.66.1 (Chrome 161: the triggered motion needs 160+); @axe-core/playwright 4.13.0; html-validate 11.16.2; linkinator 8.1.0; node-html-parser 9.0.20; lighthouse 13.5.0; chrome-launcher 1.2.2; svgo 4.1.0; prettier 3.9.9; prettier-plugin-astro 1.1.1 |
+
+**Overrides** (`package.json`, 2026-12-26): `svgo` gets css-select 7 and css-what 8.1, `linkinator` gets glob 14. Neither has a release yet that asks for the versions with the security fixes. Drop an entry as soon as the package does; `npm audit` must stay at 0, and `dist/` must not change (the build-time sketches go through `svgo`).
 
 **Support files:**
 - `.nvmrc`: `24`.
