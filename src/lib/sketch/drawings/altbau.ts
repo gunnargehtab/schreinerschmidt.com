@@ -2,7 +2,8 @@
 // Pass 1 is the floor and the cornice level, pass 2 the profiled architrave with plinth blocks and
 // the double door behind it, pass 3 the shadow the cornice casts, pass 4 the cornice itself in red:
 // the piece that gets restored.
-import { construction, hatch, line, polyline, rect, box, type Drawing, type Point } from '../primitives';
+// Moving part (§3): `gesims`, the cornice with its cap board.
+import { construction, hatch, line, part, polyline, rect, box, type Drawing, type Point } from '../primitives';
 
 const FLOOR = 88;
 const OUTER = { x: 18, top: 30, w: 60 }; // architrave outside edge
@@ -37,7 +38,7 @@ export const altbau: Drawing = {
     polyline(2, portal(OUTER.x + 3.5, OUTER.top + 3.5, OUTER.w - 7, FLOOR - PLINTH.h), { preserveVertices: true }),
     rect(2, OUTER.x - 1, FLOOR - PLINTH.h, PLINTH.w, PLINTH.h, { preserveVertices: true }),
     rect(2, OUTER.x + OUTER.w - PLINTH.w + 1, FLOOR - PLINTH.h, PLINTH.w, PLINTH.h, { preserveVertices: true }),
-    line(2, [CAP.x, CAP.y], [CAP.x + CAP.w, CAP.y]),
+    ...part('gesims', [line(2, [CAP.x, CAP.y], [CAP.x + CAP.w, CAP.y])]),
     line(2, [DOOR.x + DOOR.w / 2, DOOR.y], [DOOR.x + DOOR.w / 2, FLOOR]),
     rect(2, DOOR.x + 4, DOOR.y + 5, panelW, 22, { preserveVertices: true }),
     rect(2, DOOR.x + DOOR.w / 2 + 3, DOOR.y + 5, panelW, 22, { preserveVertices: true }),
@@ -46,6 +47,8 @@ export const altbau: Drawing = {
     // Pass 3: the cornice's shadow on the wall and the architrave.
     hatch(box(CORNICE.x, CORNICE.y + CORNICE.h, CORNICE.w, 4), -45, 2.6),
     // Pass 4: the cornice (Verdachung).
-    rect(4, CORNICE.x, CORNICE.y, CORNICE.w, CORNICE.h, { preserveVertices: true, roughness: 0.6 }),
+    ...part('gesims', [
+      rect(4, CORNICE.x, CORNICE.y, CORNICE.w, CORNICE.h, { preserveVertices: true, roughness: 0.6 }),
+    ]),
   ],
 };

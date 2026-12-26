@@ -1,0 +1,346 @@
+/*
+ * Moving parts of the sketches (docs/design-system.md §3 "Moving parts", §6): the drawings do what
+ * the drawn things do. The path draws (`stroke-dashoffset`, motion.css), the group moves:
+ * `translate`, `rotate`, `scale` and `transform` on `[data-part]`, in viewBox units, pivots in
+ * viewBox coordinates. The finished state is the drawing as defined; everything below sits inside
+ * prefers-reduced-motion: no-preference. Longhands only (§6 "Hard rules").
+ */
+
+/*
+ * The opening cabinet: 1 = open, the finished drawing; 0 = closed. Registered so that the scene can
+ * scrub it and the hover can close exactly what the scroll has opened. Unlayered, like `--n`.
+ */
+@property --open {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
+@layer motion {
+  @media (prefers-reduced-motion: no-preference) {
+    /*
+     * At work: a hovered or focused service card, and the Konfigurator teaser while its CTA is
+     * hovered or focused (`data-assemble` on the wrapper of both). `--_work` flips and the parts'
+     * own transitions do the moving, so every motion can be interrupted; `--_redraw` names the
+     * animation that redraws the red pass. Both stay unset on a touch screen's sticky `:hover`.
+     */
+    @media (hover: hover) {
+      .service-card:hover,
+      [data-assemble]:has(a.btn:hover) {
+        --_work: 1;
+        --_redraw: redraw;
+      }
+    }
+
+    .service-card:has(a:focus-visible),
+    [data-assemble]:has(a.btn:focus-visible) {
+      --_work: 1;
+      --_redraw: redraw;
+    }
+
+    /*
+     * `--_x`/`--_y`: where a part goes at work. `--_swing`: how far a hinged part turns, as the
+     * share of its width it loses in elevation (beyond 1 it has passed its hinge line).
+     * `transform` carries the hover and `translate` the scroll (cabinet), so the two add up:
+     * at work a part is closed however far the scroll has opened it.
+     */
+    :where(.sketch) [data-part] {
+      transform: translate(
+        calc(var(--_x, 0px) * var(--_work, 0) * var(--open)),
+        calc(var(--_y, 0px) * var(--_work, 0) * var(--open))
+      );
+      translate: calc(var(--_x, 0px) * (1 - var(--open))) calc(var(--_y, 0px) * (1 - var(--open)));
+      scale: calc(1 - var(--_swing, 0) * var(--_work, 0)) 1;
+      transition-property: transform, scale;
+      transition-duration: var(--dur-3);
+      transition-timing-function: var(--ease-out);
+    }
+
+    /* Konfigurator: the parts travel the explosion distance (GAP) back along the pass-1 lines. */
+    [data-part='links'] {
+      --_x: 50px;
+    }
+
+    [data-part='rechts'] {
+      --_x: -50px;
+    }
+
+    [data-part='oben'] {
+      --_y: 50px;
+    }
+
+    [data-part='unten'] {
+      --_y: -50px;
+    }
+
+    /*
+     * Böden: the red plank is lifted. Altbau: the cornice is lifted off, cap board and all.
+     * Terrassen: the board is laid into its gap (LIFT back) and settles.
+     * These three are the red pass itself, which redraws at the same moment: they wait until the
+     * pencil has drawn them (the outline stands after about half of `redraw`), then move. On the
+     * way back nothing is drawn, so nothing waits.
+     */
+    [data-part='stab'],
+    [data-part='gesims'],
+    [data-part='diele'] {
+      transition-delay: calc(var(--_work, 0) * var(--dur-4) / 2);
+    }
+
+    [data-part='stab'] {
+      --_y: -5px;
+    }
+
+    [data-part='gesims'] {
+      --_y: -4px;
+      transition-timing-function: var(--ease-in-out);
+    }
+
+    [data-part='diele'] {
+      --_x: -6px;
+      --_y: 12px;
+      transition-timing-function: var(--ease-spring);
+    }
+
+    /*
+     * Hinged parts turn around a vertical axis, which an elevation shows as a change of width.
+     * Möbel: the door is drawn 120° open; mirrored at its hinge it stands at 60°, half closed, the
+     * one position the same strokes show truthfully. Fenster and Türen: opened by about 45°.
+     */
+    [data-part='tuer'],
+    [data-part='fluegel'],
+    [data-part='blatt'] {
+      transition-duration: calc(var(--dur-3) + var(--dur-1));
+      transition-timing-function: var(--ease-in-out);
+    }
+
+    [data-part='tuer'] {
+      --_swing: 2;
+      transform-origin: 75px 0;
+    }
+
+    [data-part='fluegel'] {
+      --_swing: 0.3;
+      transform-origin: 77px 0;
+    }
+
+    [data-part='blatt'] {
+      --_swing: 0.3;
+      transform-origin: 23px 0;
+    }
+
+    /*
+     * The red pass redraws on a card at work. The redraw is APPENDED to the draw-on (`draw,
+     * redraw`): a second animation that starts with the hover and goes away with it, while the
+     * finished `draw` stays what it is. Swapping the name would redraw once more on leave;
+     * reusing `draw` would not redraw at all. Without a draw-on (Firefox) it runs alone.
+     */
+    .service-card:is(:hover, :has(a:focus-visible)) .sketch {
+      [data-pass='4'] path {
+        stroke-dasharray: 1 1.1;
+        animation-name: var(--_redraw, none);
+        animation-duration: var(--dur-4);
+        animation-timing-function: var(--ease-pencil);
+        animation-fill-mode: both;
+      }
+
+      &[data-draw~='scroll'] [data-pass='4'] path {
+        /* Scrubbed fallback: `draw` stays on the view timeline, the redraw runs on time. */
+        @supports (animation-timeline: view()) {
+          animation-name: draw, var(--_redraw, none);
+          animation-timeline: --sketch, auto;
+        }
+
+        /* Triggered: the first entries repeat the red pass of the draw-on (pass 4 at 1200 ms). */
+        @supports (animation-trigger: --t play-once) {
+          animation-delay: calc(var(--sketch-delay) + 1200ms), 0s;
+          animation-timeline: auto;
+          animation-trigger:
+            --sketch play-once,
+            none;
+        }
+      }
+    }
+
+    @supports (animation-timeline: view()) {
+      /* Scene: the closed cabinet opens with the scroll, in every engine that scrubs. */
+      .sketch[data-draw~='scroll']:has([data-part='oben']) {
+        animation-name: cabinet-open;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: view();
+        animation-range: cover 28% cover 55%;
+      }
+
+      /*
+       * Once, in view, after the drawing is there. Scrubbed fallback: on the sketch's view
+       * timeline, behind the passes (which finish by cover 35%), linear because the hand scrubs.
+       * The triggered tier below turns the same keyframes into time: `--_at` is the start after
+       * the trigger, `--_d` the duration, `--_ease` the character of the movement.
+       */
+      .sketch[data-draw~='scroll'] {
+        [data-part] {
+          animation-duration: var(--_d, 700ms);
+          animation-timing-function: linear;
+          animation-fill-mode: both;
+          animation-timeline: --sketch;
+          animation-range: cover 35% cover 50%;
+        }
+
+        /* Montage: the van pulls up (forwards: its cab is on the left), then the bubble settles. */
+        [data-part='bus'] {
+          animation-name: part-bus;
+        }
+
+        [data-part='libelle'] {
+          --_at: 2800ms;
+          --_d: 1100ms;
+          --_ease: ease-in-out;
+          animation-name: part-libelle;
+          animation-range: cover 50% cover 60%;
+        }
+
+        /* Beratung: the folding rule unfolds around its joint. */
+        [data-part='zollstock'] {
+          animation-name: part-zollstock;
+          transform-origin: 60px 58px;
+        }
+
+        /*
+         * Entwurf: the pencil draws the red line, so the two share one clock, and the line waits
+         * for the pencil to be drawn (passes 1 to 3) instead of starting at 1200 ms.
+         */
+        [data-part='bleistift'],
+        &:has([data-part='bleistift']) [data-pass='4'] path {
+          --_at: 1900ms;
+          --_d: 600ms;
+          --_ease: linear;
+          animation-timing-function: linear;
+          animation-range: cover 35% cover 50%;
+        }
+
+        [data-part='bleistift'] {
+          animation-name: part-bleistift;
+        }
+
+        /* Fertigung: one steady push of the plane, then the shaving curls off (the red pass waits). */
+        [data-part='hobel'] {
+          --_at: 1900ms;
+          --_ease: cubic-bezier(0.4, 0.2, 0.6, 0.8);
+          animation-name: part-hobel;
+        }
+
+        &:has([data-part='hobel']) [data-pass='4'] path {
+          --_at: 2600ms;
+          animation-range: cover 50% cover 60%;
+        }
+
+        /* Pflege: the rag wipes twice. */
+        [data-part='lappen'] {
+          --_d: 1100ms;
+          --_ease: ease-in-out;
+          animation-name: part-lappen;
+        }
+      }
+    }
+
+    /*
+     * Triggered tier: the sketch is the trigger (motion.css). The parts wait for the drawing: the
+     * black passes stand by 1900 ms, the red one by 2200 ms (strokes of 900 ms at most), plus
+     * the card's own delay.
+     */
+    @supports (animation-trigger: --t play-once) {
+      .sketch[data-draw~='scroll'] {
+        [data-part],
+        &:has([data-part='bleistift'], [data-part='hobel']) [data-pass='4'] path {
+          animation-delay: calc(var(--sketch-delay) + var(--_at, 2200ms));
+          animation-timeline: auto;
+          animation-trigger: --sketch play-once;
+        }
+
+        [data-part] {
+          animation-timing-function: var(--_ease, var(--ease-out));
+        }
+
+        &:has([data-part='bleistift']) [data-pass='4'] path {
+          animation-duration: var(--_d);
+        }
+      }
+    }
+  }
+
+  @keyframes redraw {
+    from {
+      stroke-dashoffset: 1.05;
+    }
+  }
+
+  @keyframes cabinet-open {
+    from {
+      --open: 0;
+    }
+  }
+
+  @keyframes part-bus {
+    from {
+      translate: 10px 0;
+    }
+  }
+
+  /* At the end of the vial while the level is put down; it overshoots the middle and settles. */
+  @keyframes part-libelle {
+    from {
+      translate: -2px 0;
+    }
+
+    40% {
+      translate: 1px 0;
+    }
+
+    65% {
+      translate: -0.4px 0;
+    }
+
+    85% {
+      translate: 0.15px 0;
+    }
+  }
+
+  @keyframes part-zollstock {
+    from {
+      rotate: 80deg;
+    }
+  }
+
+  /*
+   * The dimension is one path of five strokes that all start with the dash (rough.js draws every
+   * segment as its own subpath): the 36-unit line runs from 4.8% to 68.3% of `draw`.
+   */
+  @keyframes part-bleistift {
+    from,
+    4.8% {
+      translate: -36px 0;
+    }
+
+    68.3%,
+    to {
+      translate: 0 0;
+    }
+  }
+
+  @keyframes part-hobel {
+    from {
+      translate: -18px 0;
+    }
+  }
+
+  @keyframes part-lappen {
+    25%,
+    75% {
+      translate: 5px -1px;
+    }
+
+    50% {
+      translate: -1px 0;
+    }
+  }
+}

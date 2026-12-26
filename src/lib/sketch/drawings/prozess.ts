@@ -2,6 +2,8 @@
 // Fertigung, Montage, Pflege. Everything lies on a table or the ground (pass 1, with overshoot);
 // things with depth use the shared cavalier oblique; the red accent is the tool or mark that
 // stands for the step.
+// Moving parts (§3): `zollstock` (the second rule segment, around the joint), `bleistift`, `hobel`,
+// `bus` and `libelle` (the bubble in the vial), `lappen`.
 import {
   along,
   arc,
@@ -13,6 +15,7 @@ import {
   ellipse,
   hatch,
   line,
+  part,
   polygon,
   rect,
   rightFace,
@@ -49,7 +52,7 @@ export const beratung: Drawing = {
     rect(2, PAD.x, PAD.y, PAD.w, PAD.h, { preserveVertices: true }),
     ...[34, 42, 50].map((y) => line(2, [PAD.x + 6, y], [PAD.x + PAD.w - 8, y], { roughness: 1.1 })),
     ...ruleSegment(RULE[0] as Point, RULE[1] as Point),
-    ...ruleSegment(RULE[1] as Point, RULE[2] as Point),
+    ...part('zollstock', ruleSegment(RULE[1] as Point, RULE[2] as Point)),
     ellipse(2, (RULE[1] as Point)[0], (RULE[1] as Point)[1], 3, 3, { roughness: 0.4 }),
     hatch(box(PAD.x, PAD.y, PAD.w, 10), -45, 3),
     dimension(4, [PAD.x + 6, 64], [PAD.x + PAD.w - 8, 64]),
@@ -82,12 +85,16 @@ export const entwurf: Drawing = {
     line(2, [DRAWN.x + DRAWN.w / 2, DRAWN.y], [DRAWN.x + DRAWN.w / 2, DRAWN.y + DRAWN.h], { roughness: 0.9 }),
     rect(2, TITLE.x, TITLE.y, TITLE.w, TITLE.h, { preserveVertices: true }),
     line(2, [TITLE.x + 22, TITLE.y], [TITLE.x + 22, TITLE.y + TITLE.h]),
-    polygon(2, bar(TIP_BASE, PENCIL_END, PENCIL_W), { preserveVertices: true }),
-    polygon(2, [TIP, [TIP_BASE[0] - tipSide, TIP_BASE[1] + tipSide], [TIP_BASE[0] + tipSide, TIP_BASE[1] - tipSide]], {
-      preserveVertices: true,
-    }),
-    line(2, TIP, [TIP[0] + 2, TIP[1] + 2]),
-    hatch(bar(TIP_BASE, PENCIL_END, PENCIL_W), 45, 2.6),
+    ...part('bleistift', [
+      polygon(2, bar(TIP_BASE, PENCIL_END, PENCIL_W), { preserveVertices: true }),
+      polygon(
+        2,
+        [TIP, [TIP_BASE[0] - tipSide, TIP_BASE[1] + tipSide], [TIP_BASE[0] + tipSide, TIP_BASE[1] - tipSide]],
+        { preserveVertices: true },
+      ),
+      line(2, TIP, [TIP[0] + 2, TIP[1] + 2]),
+    ]),
+    ...part('bleistift', [hatch(bar(TIP_BASE, PENCIL_END, PENCIL_W), 45, 2.6)]),
     dimension(4, [DRAWN.x, 56], [DRAWN.x + DRAWN.w, 56]),
   ],
 };
@@ -120,23 +127,25 @@ export const fertigung: Drawing = {
     rect(2, 70, BENCH.y + BENCH.h, 6, 30, { preserveVertices: true }),
     line(2, back([76, BENCH.y + BENCH.h], BENCH.d), [90, 80]),
     line(2, [18, 76], [70, 76]),
-    polygon(
-      2,
-      [
-        [PLANE.x, PLANE.y],
-        [PLANE.x + 2, PLANE.y - PLANE.h],
-        [PLANE.x + PLANE.w - 2, PLANE.y - PLANE.h],
-        [PLANE.x + PLANE.w, PLANE.y],
-      ],
-      { preserveVertices: true },
-    ),
-    arc(2, PLANE.x + 8, PLANE.y - PLANE.h, 9, 10, Math.PI, 2 * Math.PI),
-    line(2, [PLANE.x + 19, PLANE.y - PLANE.h], [PLANE.x + 22, PLANE.y - PLANE.h - 8]),
-    curve(2, [
-      [PLANE.x + PLANE.w, PLANE.y - 2],
-      [PLANE.x + PLANE.w + 5, PLANE.y - 6],
-      [PLANE.x + PLANE.w + 8, PLANE.y - 2],
-      [PLANE.x + PLANE.w + 4, PLANE.y + 1],
+    ...part('hobel', [
+      polygon(
+        2,
+        [
+          [PLANE.x, PLANE.y],
+          [PLANE.x + 2, PLANE.y - PLANE.h],
+          [PLANE.x + PLANE.w - 2, PLANE.y - PLANE.h],
+          [PLANE.x + PLANE.w, PLANE.y],
+        ],
+        { preserveVertices: true },
+      ),
+      arc(2, PLANE.x + 8, PLANE.y - PLANE.h, 9, 10, Math.PI, 2 * Math.PI),
+      line(2, [PLANE.x + 19, PLANE.y - PLANE.h], [PLANE.x + 22, PLANE.y - PLANE.h - 8]),
+      curve(2, [
+        [PLANE.x + PLANE.w, PLANE.y - 2],
+        [PLANE.x + PLANE.w + 5, PLANE.y - 6],
+        [PLANE.x + PLANE.w + 8, PLANE.y - 2],
+        [PLANE.x + PLANE.w + 4, PLANE.y + 1],
+      ]),
     ]),
     hatch(rightFace(BENCH.x, BENCH.y, BENCH.w, BENCH.h, BENCH.d), 45, 2.5),
     curve(4, spiral, { roughness: 0.6 }),
@@ -157,43 +166,47 @@ export const montage: Drawing = {
   primitives: [
     construction([4, GROUND], [92, GROUND], 4),
     construction([VAN.left + 10, VAN.roof], [VAN.right, VAN.roof], 4),
-    polygon(
-      2,
-      [
-        [VAN.left, VAN.floor],
-        [VAN.left, 44],
-        [VAN.left + 10, VAN.roof],
-        [VAN.right, VAN.roof],
-        [VAN.right, VAN.floor],
-      ],
-      { preserveVertices: true },
-    ),
-    polygon(
-      2,
-      [
-        [VAN.left + 2, 44],
-        [VAN.left + 11, 33],
-        [VAN.cabX - 2, 33],
-        [VAN.cabX - 2, 44],
-      ],
-      { preserveVertices: true },
-    ),
-    line(2, [VAN.cabX, VAN.roof], [VAN.cabX, VAN.floor]),
-    rect(2, VAN.cabX + 2, 34, 12, 10, { preserveVertices: true }),
-    line(2, [60, 34], [60, VAN.floor]),
-    ...WHEELS.map((cx) => ellipse(2, cx, VAN.floor, 14, 14)),
+    ...part('bus', [
+      polygon(
+        2,
+        [
+          [VAN.left, VAN.floor],
+          [VAN.left, 44],
+          [VAN.left + 10, VAN.roof],
+          [VAN.right, VAN.roof],
+          [VAN.right, VAN.floor],
+        ],
+        { preserveVertices: true },
+      ),
+      polygon(
+        2,
+        [
+          [VAN.left + 2, 44],
+          [VAN.left + 11, 33],
+          [VAN.cabX - 2, 33],
+          [VAN.cabX - 2, 44],
+        ],
+        { preserveVertices: true },
+      ),
+      line(2, [VAN.cabX, VAN.roof], [VAN.cabX, VAN.floor]),
+      rect(2, VAN.cabX + 2, 34, 12, 10, { preserveVertices: true }),
+      line(2, [60, 34], [60, VAN.floor]),
+      ...WHEELS.map((cx) => ellipse(2, cx, VAN.floor, 14, 14)),
+    ]),
     rect(2, LEVEL.x + 25, LEVEL.y + 1.5, 10, 5, { preserveVertices: true }),
-    ellipse(2, LEVEL.x + 30, LEVEL.y + 4, 3.5, 2.4, { roughness: 0.4 }),
-    hatch(
-      [
-        [VAN.left + 2, 44],
-        [VAN.left + 11, 33],
-        [VAN.cabX - 2, 33],
-        [VAN.cabX - 2, 44],
-      ],
-      -45,
-      2.6,
-    ),
+    ...part('libelle', [ellipse(2, LEVEL.x + 30, LEVEL.y + 4, 3.5, 2.4, { roughness: 0.4 })]),
+    ...part('bus', [
+      hatch(
+        [
+          [VAN.left + 2, 44],
+          [VAN.left + 11, 33],
+          [VAN.cabX - 2, 33],
+          [VAN.cabX - 2, 44],
+        ],
+        -45,
+        2.6,
+      ),
+    ]),
     rect(4, LEVEL.x, LEVEL.y, LEVEL.w, LEVEL.h, { preserveVertices: true, roughness: 0.6 }),
   ],
 };
@@ -238,21 +251,23 @@ export const pflege: Drawing = {
     arc(2, CAN.x + CAN.w, 66, 14, 22, -Math.PI / 2, Math.PI / 2),
     hatch(box(CAN.x, CAN.y, 7, CAN.h), -70, 2.8),
     // A soft closed curve (the first two points repeat so the spline closes without a corner).
-    curve(
-      4,
-      [
-        [58, 78],
-        [64, 68],
-        [74, 66],
-        [84, 70],
-        [88, 80],
-        [82, 88],
-        [68, 87],
-        [58, 84],
-        [58, 78],
-        [64, 68],
-      ],
-      { roughness: 0.9 },
-    ),
+    ...part('lappen', [
+      curve(
+        4,
+        [
+          [58, 78],
+          [64, 68],
+          [74, 66],
+          [84, 70],
+          [88, 80],
+          [82, 88],
+          [68, 87],
+          [58, 84],
+          [58, 78],
+          [64, 68],
+        ],
+        { roughness: 0.9 },
+      ),
+    ]),
   ],
 };

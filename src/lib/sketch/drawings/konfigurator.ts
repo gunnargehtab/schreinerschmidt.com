@@ -2,7 +2,9 @@
 // Built to draw itself: pass 1 sets out the alignment lines the parts hang on, pass 2 adds the
 // parts from the sides inwards, pass 3 the end grain on the side panels, pass 4 the width as a
 // Maßlinie in red: the number the configurator asks for first.
-import { construction, dimension, hatch, slab, topFace, type Drawing } from '../primitives';
+// Moving parts (§3): `links`, `rechts`, `oben`, `unten` travel GAP along the pass-1 lines; closed,
+// the sides stand outside the top and the bottom. The shelf and the Maßlinie stay.
+import { construction, dimension, hatch, part, slab, topFace, type Drawing } from '../primitives';
 
 const T = 12; // panel thickness
 const D = 120; // carcass depth
@@ -31,14 +33,14 @@ export const konfigurator: Drawing = {
     construction([sides.left - 20, TOP], [sides.right + T + 20, TOP], 6),
     construction([sides.left - 20, shelf.y], [sides.right + T + 20, shelf.y], 6),
     // Pass 2: sides, top, bottom, shelf.
-    ...slab(2, sides.left, sides.y, T, sides.h, D),
-    ...slab(2, sides.right, sides.y, T, sides.h, D),
-    ...slab(2, top.x, top.y, top.w, T, D),
-    ...slab(2, bottom.x, bottom.y, bottom.w, T, D),
+    ...part('links', slab(2, sides.left, sides.y, T, sides.h, D)),
+    ...part('rechts', slab(2, sides.right, sides.y, T, sides.h, D)),
+    ...part('oben', slab(2, top.x, top.y, top.w, T, D)),
+    ...part('unten', slab(2, bottom.x, bottom.y, bottom.w, T, D)),
     ...slab(2, shelf.x, shelf.y, shelf.w, T, shelf.d),
     // Pass 3: end grain on the side panels' top edges.
-    hatch(topFace(sides.left, sides.y, T, D), 45, 5),
-    hatch(topFace(sides.right, sides.y, T, D), 45, 5),
+    ...part('links', [hatch(topFace(sides.left, sides.y, T, D), 45, 5)]),
+    ...part('rechts', [hatch(topFace(sides.right, sides.y, T, D), 45, 5)]),
     // Pass 4: the width.
     dimension(4, [X, DIM_Y], [X + W, DIM_Y], 6, { roughness: 0.8 }),
   ],

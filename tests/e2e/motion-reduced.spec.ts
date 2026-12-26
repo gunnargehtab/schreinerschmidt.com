@@ -212,6 +212,18 @@ const finishedState = (page: Page, mode: Mode): Promise<Finished> =>
       check('.rings__ring--mark', (s) => noAnim(s));
       // Every year of the tree is there (motion hides a year until its turn).
       check('.rings [data-year]', (s) => (s.visibility !== 'visible' ? 'ring hidden' : noAnim(s)));
+      // Moving parts of the drawings (§3): each one stands where it is drawn.
+      check('.sketch [data-part]', (s) =>
+        !/^(?:none|0px(?: 0px)?)$/.test(s.translate)
+          ? `translate ${s.translate}`
+          : !/^(?:none|0deg)$/.test(s.rotate)
+            ? `rotate ${s.rotate}`
+            : !unit(s.scale)
+              ? `scale ${s.scale}`
+              : !/^(?:none|matrix\(1, 0, 0, 1, 0, 0\))$/.test(s.transform)
+                ? `transform ${s.transform}`
+                : noAnim(s, true),
+      );
       check('.rating-badge__stars path, .testimonials__star', (s) =>
         s.opacity !== '1' ? `opacity ${s.opacity}` : !unit(s.scale) ? `scale ${s.scale}` : noAnim(s, true),
       );
@@ -294,6 +306,7 @@ test.describe('reduced motion @cross-engine', () => {
       '.site-header',
       // Not .sketch-photo__cut: its finished state is hidden, so checkVisibility() never counts it.
       '.sketch-photo__img',
+      '.sketch [data-part]',
       '.rating-badge__stars path, .testimonials__star',
       '.ba__before, .ba__divider',
     ]) {

@@ -2,11 +2,13 @@
 // Pass 1 draws the floor as construction lines with overshoot, pass 2 the planks, pass 3 a grain
 // hint on two planks, pass 4 the next plank to be laid, in red. The back of the floor stays
 // undrawn, the way a quick sketch trails off.
+// Moving part (§3): `stab`, the red plank.
 import {
   construction,
   floorProjector,
   hatch,
   herringbone,
+  part,
   polygon,
   polygonArea,
   type Drawing,
@@ -63,6 +65,6 @@ export const boeden: Drawing = {
       .filter((p) => p !== accent)
       .map((p) => polygon(2, p.screen, { preserveVertices: true, roughness: p.full ? 0.5 : 0.35 })),
     ...grain.map((p) => hatch(p.screen, -35, 2.2)),
-    ...(accent ? [polygon(4, accent.screen, { preserveVertices: true, roughness: 0.6 })] : []),
+    ...(accent ? part('stab', [polygon(4, accent.screen, { preserveVertices: true, roughness: 0.6 })]) : []),
   ],
 };
