@@ -137,15 +137,36 @@ function pointInPolygon([x, y]: Point, polygon: Point[]): boolean {
   return inside;
 }
 
+const PART_NAME = /^[a-z][a-z-]*$/;
+
+/**
+ * The paths of one pass, in primitive order. Neighbouring primitives of the same part share a
+ * `<g data-part>` (§3 "Moving parts"); everything else stays a direct child of the pass group.
+ * `index` is the primitive's place in the whole drawing: its seed, whether it is in a part or not.
+ */
+function passMarkup(drawing: Drawing, pass: Pass): string {
+  const runs: { part: string | undefined; paths: string[] }[] = [];
+  drawing.primitives.forEach((p, index) => {
+    if (p.pass !== pass) return;
+    if (p.part !== undefined && !PART_NAME.test(p.part)) throw new Error(`sketch: invalid part name "${p.part}"`);
+    const paths = pathData(drawing, p, index).map((d) => `<path d="${d}" pathLength="1"/>`);
+    const last = runs.at(-1);
+    if (last && last.part === p.part) last.paths.push(...paths);
+    else runs.push({ part: p.part, paths });
+  });
+  return runs
+    .filter((run) => run.paths.length > 0)
+    .map((run) =>
+      run.part === undefined ? run.paths.join('') : `<g data-part="${run.part}">${run.paths.join('')}</g>`,
+    )
+    .join('');
+}
+
 /** Renders the drawing to a bare SVG (no class, no data-draw): the cacheable part. */
 export function renderDrawing(drawing: Drawing): string {
   const groups = PASSES.map((pass) => {
-    const paths = drawing.primitives
-      .map((p, i) => [p, i] as const)
-      .filter(([p]) => p.pass === pass)
-      .flatMap(([p, i]) => pathData(drawing, p, i))
-      .map((d) => `<path d="${d}" pathLength="1"/>`);
-    return paths.length ? `<g data-pass="${pass}"${passAttrs(drawing, pass)}>${paths.join('')}</g>` : '';
+    const markup = passMarkup(drawing, pass);
+    return markup ? `<g data-pass="${pass}"${passAttrs(drawing, pass)}>${markup}</g>` : '';
   });
   const [w, h] = drawing.viewBox;
   // The root stroke width is present during optimisation so SVGO does not treat the hatching
@@ -158,7 +179,7 @@ export function renderDrawing(drawing: Drawing): string {
         name: 'preset-default',
         params: {
           overrides: {
-            // Groups carry the pass, paths carry pathLength; neither may be merged or moved.
+            // Groups carry the pass or a part, paths carry pathLength; neither may be merged or moved.
             collapseGroups: false,
             mergePaths: false,
             moveElemsAttrsToGroup: false,

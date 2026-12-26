@@ -1,8 +1,28 @@
 // Jahresringe (docs/design-system.md §3 "Generated in code", §8 Über uns; plan §4.4).
 // One growth ring per year from `from` to `to`, drawn as a closed polyline with a seeded wobble so
-// the output is deterministic per build. Milestone years get `data-milestone="<n>"` (1-based, the
-// order of the `milestones` array) so motion.css can bind them to per-milestone view timelines.
-// No <style>, no text, no ids: the component supplies colours via CSS.
+// the output is deterministic per build. No <style>, no text, no ids: the component supplies
+// colours and motion via CSS (Jahresringe.astro).
+//
+// Groups: the years after the previous milestone up to and including a milestone form one group,
+// which grows on that milestone's view timeline. Years after the last milestone join its group.
+//
+// Markup, built for the growth scene. The rings are nested, one year inside the other:
+//
+//   <g data-year="…" [data-milestone="n"] transform="scale(k)">   k = r / r_previous
+//     <g transform="scale(1/k)">
+//       …the next year, nested the same way…
+//       <path class="rings__ring" d="…"/>
+//     </g>
+//   </g>
+//
+// The two scales cancel, so the drawing is exactly the path data. CSS can only animate towards
+// values it knows, and it cannot read a per-ring number without `style=""`: the keyframe therefore
+// says `from { transform: none }`, which takes the outer scale away and leaves the inner one. That
+// shrinks the year and everything outside it onto the previous ring. A year that has not grown yet
+// lies on the edge of the trunk (hidden until its turn), and growing moves that edge outwards,
+// like a tree putting on a year. `data-milestone` (1-based, the order of the `milestones` array)
+// sits on the first year of each group; the nesting hands it down to the rest. Inner rings are
+// painted last, so a red milestone ring covers a year that is just leaving it.
 
 export interface RingsOptions {
   /** First year (the pith). */
@@ -26,9 +46,10 @@ const WOBBLE = [
   { harmonic: 5, amplitude: 0.01 },
 ] as const;
 const RIPPLE_AMPLITUDE = 0.0045;
-/** Radius of the pith and the share of the box the rings may fill. */
+/** Radius the first ring grows from, the share of the box the rings may fill, and the dot. */
 const PITH = 5;
 const FILL = 0.92;
+const PITH_DOT = PITH * 0.5;
 
 /** mulberry32: small, seedable, good enough for wobble. */
 export function mulberry32(seed: number): () => number {
@@ -46,15 +67,26 @@ export interface Ring {
   year: number;
   /** Mean radius in viewBox units. */
   radius: number;
-  /** 1-based milestone index, or 0. */
+  /** 1-based milestone index if this year is a milestone, or 0. */
   milestone: number;
-  /** Path data (`M … Z`, integer-rounded, relative segments). */
+  /** 1-based index of the milestone whose group this year belongs to, or 0 without milestones. */
+  group: number;
+  /** Path data (`M … Z`, integer-rounded, relative segments, centred on 0 0). */
   d: string;
+}
+
+export interface RingGroup {
+  /** 1-based milestone index (the order of the `milestones` array). */
+  milestone: number;
+  /** The years of the group, ascending. */
+  years: number[];
 }
 
 export interface RingsResult {
   svg: string;
   rings: Ring[];
+  /** Groups in growth order (inside out). */
+  groups: RingGroup[];
   size: number;
 }
 
@@ -68,7 +100,8 @@ function growths(count: number, rand: () => number): number[] {
   return raw;
 }
 
-function ringPath(radius: number, phases: readonly number[], ripplePhase: number, cx: number, cy: number): string {
+/** A closed ring around 0 0. */
+function ringPath(radius: number, phases: readonly number[], ripplePhase: number): string {
   const points: [number, number][] = [];
   for (let i = 0; i < STEPS; i++) {
     const theta = (i / STEPS) * Math.PI * 2;
@@ -77,7 +110,8 @@ function ringPath(radius: number, phases: readonly number[], ripplePhase: number
       r += radius * amplitude * Math.sin(harmonic * theta + (phases[k] ?? 0));
     });
     r += radius * RIPPLE_AMPLITUDE * Math.sin(11 * theta + ripplePhase);
-    points.push([Math.round(cx + r * Math.cos(theta)), Math.round(cy + r * Math.sin(theta))]);
+    // `+ 0`: no negative zero in the path data.
+    points.push([Math.round(r * Math.cos(theta)) + 0, Math.round(r * Math.sin(theta)) + 0]);
   }
   const [first] = points;
   if (!first) return '';
@@ -92,6 +126,22 @@ function ringPath(radius: number, phases: readonly number[], ripplePhase: number
   }
   return `${d}z`;
 }
+
+/** The milestone whose group a year belongs to: the next one from that year on, else the last one. */
+function groupOf(year: number, milestones: readonly number[]): number {
+  let next = -1;
+  let last = -1;
+  milestones.forEach((m, i) => {
+    const best = milestones[next];
+    if (m >= year && (best === undefined || m < best)) next = i;
+    const latest = milestones[last];
+    if (latest === undefined || m > latest) last = i;
+  });
+  return (next === -1 ? last : next) + 1;
+}
+
+/** Five decimals: the rounding error of 30 nested pairs stays far below a tenth of a pixel. */
+const scale = (value: number): string => String(Number(value.toFixed(5))).replace(/^0\./, '.');
 
 /** Builds the rings; throws on an empty range or a milestone outside it. */
 export function buildRings(options: RingsOptions): RingsResult {
@@ -108,37 +158,48 @@ export function buildRings(options: RingsOptions): RingsResult {
   const raw = growths(count, rand);
   const total = raw.reduce((sum, g) => sum + g, 0);
   const outer = (size / 2) * FILL;
-  const scale = (outer - PITH) / total;
-  const cx = size / 2;
-  const cy = size / 2;
+  const unit = (outer - PITH) / total;
 
   const rings: Ring[] = [];
+  const groups: RingGroup[] = [];
   let radius = PITH;
   for (let i = 0; i < count; i++) {
-    radius += (raw[i] ?? 0) * scale;
+    radius += (raw[i] ?? 0) * unit;
     const year = from + i;
-    const index = milestones.indexOf(year);
+    const group = groupOf(year, milestones);
     rings.push({
       year,
       radius,
-      milestone: index === -1 ? 0 : index + 1,
-      d: ringPath(radius, phases, rand() * Math.PI * 2, cx, cy),
+      milestone: milestones.indexOf(year) + 1,
+      group,
+      d: ringPath(radius, phases, rand() * Math.PI * 2),
     });
+    const current = groups.at(-1);
+    if (current && current.milestone === group) current.years.push(year);
+    else if (group) groups.push({ milestone: group, years: [year] });
   }
 
-  const paths = rings
-    .map((ring) =>
-      ring.milestone
-        ? `<path class="rings__ring rings__ring--mark" data-year="${ring.year}" data-milestone="${ring.milestone}" d="${ring.d}"/>`
-        : `<path class="rings__ring" data-year="${ring.year}" d="${ring.d}"/>`,
-    )
-    .join('');
-  const pith = `<circle class="rings__pith" cx="${cx}" cy="${cy}" r="${PITH * 0.5}"/>`;
+  // From the bark inwards, so each year wraps the years outside it.
+  let nested = '';
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const ring = rings[i];
+    if (!ring) continue;
+    const inner = rings[i - 1];
+    const grow = ring.radius / (inner ? inner.radius : PITH_DOT);
+    const starts = ring.group && ring.group !== inner?.group ? ` data-milestone="${ring.group}"` : '';
+    const mark = ring.milestone ? ' rings__ring--mark' : '';
+    nested =
+      `<g data-year="${ring.year}"${starts} transform="scale(${scale(grow)})"><g transform="scale(${scale(1 / grow)})">` +
+      `${nested}<path class="rings__ring${mark}" d="${ring.d}"/></g></g>`;
+  }
+
+  const centre = size / 2;
   const svg =
     `<svg class="rings" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" ` +
     'fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round" ' +
-    `aria-hidden="true" focusable="false">${pith}${paths}</svg>`;
-  return { svg, rings, size };
+    `aria-hidden="true" focusable="false"><g transform="translate(${centre} ${centre})">` +
+    `<circle class="rings__pith" r="${PITH_DOT}"/>${nested}</g></svg>`;
+  return { svg, rings, groups, size };
 }
 
 /** The inline SVG for the given years. */

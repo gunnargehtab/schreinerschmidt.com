@@ -18,6 +18,11 @@ export interface RoughTweaks {
 
 interface Base extends RoughTweaks {
   pass: Pass;
+  /**
+   * Moving part this primitive belongs to (§3 "Moving parts"): the renderer wraps neighbouring
+   * primitives of one pass and part in `<g data-part="…">`. Purely a grouping: it never changes a stroke.
+   */
+  part?: string;
 }
 
 export interface Line extends Base {
@@ -174,6 +179,13 @@ export const curve = (pass: Pass, points: Point[], extra: RoughTweaks = {}): Cur
 export const hatch = (points: Point[], angle = -45, gap = 4): Hatch => ({ kind: 'hatch', pass: 3, points, angle, gap });
 
 export const stipple = (points: Point[], gap = 6): Hatch => ({ kind: 'hatch', pass: 3, points, gap, style: 'dots' });
+
+/**
+ * Marks primitives as one moving part (§3 "Moving parts"); motion-sketch.css moves the group.
+ * Wrap them where they stand: a primitive's place in the list is its rough.js seed.
+ */
+export const part = <T extends Primitive>(name: string, primitives: T[]): T[] =>
+  primitives.map((p) => ({ ...p, part: name }));
 
 // Geometry helpers for the drawings.
 

@@ -16,7 +16,7 @@ const { projects, level = 3, label = 'Projekte', eager = 0 } = Astro.props;
 ---
 
 <div class="project-grid">
-  <ul class="project-grid__list list-plain" aria-label={label}>
+  <ul class="project-grid__list list-plain reveal" aria-label={label}>
     {projects.map((project, i) => (
       <li class="project-grid__item">
         <ProjectCard project={project} level={level} loading={i < eager ? 'eager' : 'lazy'} />

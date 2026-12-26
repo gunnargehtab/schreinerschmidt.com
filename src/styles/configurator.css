@@ -1,0 +1,11 @@
+/*
+ * The quote wizard's sheets (docs/configurator.md), imported by the configurator pages only. Inside
+ * global.css they cost every other page 3.4 KB gz and pushed the Home document into a third network
+ * round trip (LCP). Import this file AFTER the layout: it has to follow global.css, because it refines
+ * rules of the same weight there (`.field` in components/forms.css). The layer statement repeats the
+ * one in global.css as a safety net for the layer order.
+ */
+@layer astro.images, reset, tokens, base, layout, components, utilities, motion;
+
+@import './components/configurator.css';
+@import './components/configurator-js.css';

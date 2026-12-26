@@ -88,7 +88,7 @@ test.describe('reduced motion', () => {
       return {
         reveal: names('.reveal > *'),
         opacity,
-        processLine: names('.process__list', '::before'),
+        processLine: [...names('.process__list', '::before'), ...names('.process__step', '::before')],
         sketchPaths: names('.service-card .sketch path'),
         dash: [...document.querySelectorAll('.service-card .sketch path')].map(
           (el) => getComputedStyle(el).strokeDasharray,

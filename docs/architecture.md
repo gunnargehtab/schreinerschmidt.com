@@ -35,7 +35,7 @@ This document is the authoritative technical reference. It complements `docs/pla
 | Group | Packages |
 |---|---|
 | runtime | astro 7.3.8; @astrojs/sitemap 3.7.4; @astrojs/markdown-satteri 0.4.3; three 0.186.1; @fontsource-variable/red-hat-display 5.3.0; @fontsource-variable/fraunces 5.3.0; roughjs 4.6.6 (build-time only) |
-| dev | typescript **6.0.3**; @astrojs/check 0.9.10; @types/three 0.186.0; @types/node 24.x; sharp 0.35.5; vitest 5.0.3; fast-check 4.10.2; @playwright/test 1.64.0; @axe-core/playwright 4.13.0; html-validate 11.16.2; linkinator 8.1.0; node-html-parser 9.0.4; lighthouse 13.5.0; chrome-launcher 1.2.2; svgo 4.1.0; prettier 3.9.9; prettier-plugin-astro 1.1.1 |
+| dev | typescript **6.0.3**; @astrojs/check 0.9.10; @types/three 0.186.0; @types/node 24.x; sharp 0.35.5; vitest 5.0.3; fast-check 4.10.2; @playwright/test 1.66.1 (Chrome 161: the triggered motion needs 160+); @axe-core/playwright 4.13.0; html-validate 11.16.2; linkinator 8.1.0; node-html-parser 9.0.4; lighthouse 13.5.0; chrome-launcher 1.2.2; svgo 4.1.0; prettier 3.9.9; prettier-plugin-astro 1.1.1 |
 
 **Support files:**
 - `.nvmrc`: `24`.
@@ -459,6 +459,7 @@ jobs:
 **What the e2e tests check:**
 - **axe** on every page from `dist/**/index.html` + `404.html` (meta-refresh pages skipped), in light and dark, with tags `wcag2a/aa`, `wcag21a/aa`, `wcag22aa`.
 - **Keyboard:** skip link, visible focus, Esc closes the popover.
+- **Motion** (`motion-*.spec.ts`, design-system §6): at every resting position no visible card is transparent and no counter shows a wrong figure; after a full scroll nothing is pending; reduced motion, print and engines without scroll-driven animations show the finished state (every catalogue element is listed in `motion-reduced.spec.ts`); the scenes at their start, middle and end; the pinned stage never cuts off its content.
 - **Zero third parties:** every request is same-origin, `data:` or `blob:`; `context.cookies()` is `[]`; storage stays empty until the user toggles something; no `securitypolicyviolation` events.
 
 **Dist tests** (Vitest project `dist`, using node-html-parser):
@@ -474,7 +475,7 @@ jobs:
 - Every img has alt, width and height.
 - No three.js code outside the configurator.
 - **Budgets per page (gz):** HTML ≤ 30 KB, CSS ≤ 25 KB, JS ≤ 15 KB, fonts ≤ 80 KB, LCP image ≤ 120 KB.
-  - HTML is measured **without** the inline `<style>` blocks. All CSS is inlined (`inlineStylesheets: 'always'`), and it counts against the CSS budget. Since Phase 2, Home is about 23.5 + 13.9 KB.
+  - HTML is measured **without** the inline `<style>` blocks. All CSS is inlined (`inlineStylesheets: 'always'`), and it counts against the CSS budget. Home is 24.0 + 17.0 KB (2026-12-26); HTML and CSS together should stay below about 43,000 bytes, which is what two network round trips carry (design-system §7 "Document size").
   - Demo-only `/intern/` sheets have their own HTML budget (45 KB).
   - `konfigurator/` pages have an 11.25 KB JS budget (initial). The Möbel-preview chunk (≤ 8.75 KB) and the 3D loader it `import()`s at once (≤ 1.5 KB) are checked separately, and ≤ 21.5 KB together with the page JS. The **full flow** (page JS + every chunk a completed enquiry loads besides the preview, photos and three.js: validation/messages, summary, submit/mailto, payload) is capped at 19.0 KB, 29.0 KB with the Möbel preview and the 3D loader (raised from 18.75 / 28.75 KB with the user on 2026-10-10 for the demo snapshot); `scripts/check-budgets.mjs` enforces it (docs/configurator.md §3 "JS budget") and prints the chunk list. The 3D viewer (`viewer3d` + three.js, on request) is capped at 160 KB and must not be reachable from any other page.
   - The LCP image is evaluated for a 1280 px desktop (DPR 1) and a 390 px phone (DPR 2.625); the larger file must stay within the budget. The phone run picks art-directed `<source media>` candidates (Home: the 4:5 crop below 48rem).

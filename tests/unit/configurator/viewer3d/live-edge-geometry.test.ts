@@ -22,6 +22,12 @@ const tableArb: fc.Arbitrary<TableParams> = fc.record({
   finish: fc.constant('natur-geoelt' as const),
 });
 
+/**
+ * Positions are 32-bit floats: 0.535 m is stored as 0.5350000262. One micrometre is above that rounding
+ * and far below the 40 mm under test. (With 1e-9 the test failed whenever fast-check hit such a width.)
+ */
+const FLOAT32 = 1e-6;
+
 const topOf = (p: TableParams): Part => generate(p).parts.find((x) => x.role === 'platte')!;
 
 describe('liveEdgeGeometry', () => {
@@ -37,10 +43,10 @@ describe('liveEdgeGeometry', () => {
         expect(max.x).toBeCloseTo(p.length / 2000, 6);
         expect(min.y).toBeCloseTo(-p.top / 2000, 6);
         expect(max.y).toBeCloseTo(p.top / 2000, 6);
-        expect(min.z).toBeGreaterThanOrEqual(-p.width / 2000 - 1e-9);
-        expect(min.z).toBeLessThanOrEqual((-p.width / 2 + LIVE_EDGE_DEV) / 1000 + 1e-9);
-        expect(max.z).toBeLessThanOrEqual(p.width / 2000 + 1e-9);
-        expect(max.z).toBeGreaterThanOrEqual((p.width / 2 - LIVE_EDGE_DEV) / 1000 - 1e-9);
+        expect(min.z).toBeGreaterThanOrEqual(-p.width / 2000 - FLOAT32);
+        expect(min.z).toBeLessThanOrEqual((-p.width / 2 + LIVE_EDGE_DEV) / 1000 + FLOAT32);
+        expect(max.z).toBeLessThanOrEqual(p.width / 2000 + FLOAT32);
+        expect(max.z).toBeGreaterThanOrEqual((p.width / 2 - LIVE_EDGE_DEV) / 1000 - FLOAT32);
         // The mesh position is the part centre, like a panel.
         expect(centreOf(part)).toEqual([p.length / 2000, (p.height - p.top / 2) / 1000, p.width / 2000]);
       }),

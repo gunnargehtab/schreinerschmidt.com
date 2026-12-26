@@ -142,7 +142,7 @@ const crumbs = [
   {/* Below the fold: `cv-auto` (content-visibility) keeps Chrome from laying these out, and so from
       fetching their lazy images, during the first render, where they competed with the LCP hero. */}
   {galleryBig.length > 0 && (
-    <section class="section section--compact cv-auto" aria-labelledby="proj-gallery">
+    <section class="section section--compact cv-auto proj-gallery" aria-labelledby="proj-gallery">
       <h2 id="proj-gallery">{copy.detail.gallery}</h2>
       <Gallery images={galleryBig} />
     </section>
@@ -165,7 +165,7 @@ const crumbs = [
   )}
 
   {beforeAfter && (
-    <section class="section section--compact cv-auto" aria-labelledby="proj-ba">
+    <section class="section section--compact cv-auto proj-compare" aria-labelledby="proj-ba">
       <h2 id="proj-ba">{copy.detail.beforeAfter}</h2>
       <div class:list={['proj-ba', baPortrait && 'proj-ba--portrait']}>
         <BeforeAfter
@@ -211,7 +211,7 @@ const crumbs = [
     <h2 id="proj-more">{ui.links.moreProjects}</h2>
     {/* Only the cards are skipped: content after a skipped box may overlap it while the box still
         has its placeholder size, which a11y tools read as an obscured target. */}
-    <div class="cv-auto">
+    <div class="cv-auto proj-more__cards">
       <ProjectGrid projects={related} level={3} label={ui.links.moreProjects} />
     </div>
     <p>
@@ -295,6 +295,35 @@ const crumbs = [
 
     .proj-ba--portrait {
       max-inline-size: 32rem;
+    }
+
+    /*
+     * Placeholder heights of the skipped blocks (`cv-auto`), fitted to the real ones: with the 40rem
+     * default the page jumped by 265 px on desktops and 450 px on phones when a block was rendered.
+     */
+    .proj-gallery {
+      --cv-size: min(50rem, 2rem + 90vw);
+    }
+
+    .proj-compare {
+      --cv-size: min(60rem, 8rem + 130vw);
+    }
+
+    /* Three cards: stacked, then two columns, then one row. */
+    .proj-more__cards {
+      --cv-size: calc(14rem + 230cqi);
+    }
+
+    @container section (inline-size >= 39rem) {
+      .proj-more__cards {
+        --cv-size: 43rem;
+      }
+    }
+
+    @container section (inline-size >= 64rem) {
+      .proj-more__cards {
+        --cv-size: 23rem;
+      }
     }
 
     /* A full-size target (WCAG 2.5.8): the link stands alone below the cards. */

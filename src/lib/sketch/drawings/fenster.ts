@@ -2,7 +2,8 @@
 // Pass 1 is the wall (sill and lintel lines) with overshoot, pass 2 frame, casements, bars, sill
 // and handle, pass 3 glass in two panes, pass 4 the opening triangle of the right casement in red:
 // the architectural symbol pointing at the hinges.
-import { construction, hatch, line, polygon, polyline, rect, box, type Drawing } from '../primitives';
+// Moving part (§3): `fluegel`, the right casement with its bars and glass, hinged at its right edge.
+import { construction, hatch, line, part, polygon, polyline, rect, box, type Drawing } from '../primitives';
 
 const FRAME = { x: 16, y: 16, w: 64, h: 62 };
 const INSET = 3;
@@ -28,13 +29,13 @@ export const fenster: Drawing = {
     // Pass 2: frame, two casements, glazing bars, sill, handle.
     rect(2, FRAME.x, FRAME.y, FRAME.w, FRAME.h, { preserveVertices: true }),
     rect(2, left.x, left.y, left.w, left.h, { preserveVertices: true }),
-    rect(2, right.x, right.y, right.w, right.h, { preserveVertices: true }),
+    ...part('fluegel', [rect(2, right.x, right.y, right.w, right.h, { preserveVertices: true })]),
     ...bars(left),
-    ...bars(right),
+    ...part('fluegel', bars(right)),
     polygon(2, box(SILL.x, SILL.y, SILL.w, SILL.h), { preserveVertices: true }),
     line(2, [left.x + left.w - 3, 43], [left.x + left.w - 3, 51]),
     // Pass 3: glass, hinted in two panes.
-    hatch(box(right.x, right.y, right.w / 2, right.h / 3), -45, 3),
+    ...part('fluegel', [hatch(box(right.x, right.y, right.w / 2, right.h / 3), -45, 3)]),
     hatch(box(left.x, left.y + (2 * left.h) / 3, left.w / 2, left.h / 3), -45, 3),
     // Pass 4: the right casement opens; the triangle points at its hinges.
     polyline(

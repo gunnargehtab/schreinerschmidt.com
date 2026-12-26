@@ -1,7 +1,8 @@
 // Möbel: built-in cabinet with one door open (service icon, 96 viewBox).
 // Pass 1 is the niche (walls, ceiling, floor) with overshoot, pass 2 the carcass, doors and
 // shelves, pass 3 the shadow inside the open compartment, pass 4 the door swing in red.
-import { construction, hatch, line, polygon, rect, arc, type Drawing } from '../primitives';
+// Moving part (§3): `tuer`, the open door, swings on its hinge at x = OPEN.hinge.
+import { construction, hatch, line, part, polygon, rect, arc, type Drawing } from '../primitives';
 
 const NICHE = { left: 8, right: 80, top: 10, bottom: 88 };
 const BODY = { x: 10, y: 12, w: 68, h: 74 };
@@ -27,17 +28,19 @@ export const moebel: Drawing = {
     line(2, [DOOR.x + DOOR.w - 4, 42], [DOOR.x + DOOR.w - 4, 50]),
     line(2, [INSIDE.x, 36], [INSIDE.x + INSIDE.w, 36]),
     line(2, [INSIDE.x, 56], [INSIDE.x + INSIDE.w, 56]),
-    polygon(
-      2,
-      [
-        [OPEN.hinge, OPEN.top],
-        [OPEN.free, OPEN.freeTop],
-        [OPEN.free, OPEN.freeBottom],
-        [OPEN.hinge, OPEN.bottom],
-      ],
-      { preserveVertices: true },
-    ),
-    line(2, [OPEN.free - 3, 42], [OPEN.free - 3, 52]),
+    ...part('tuer', [
+      polygon(
+        2,
+        [
+          [OPEN.hinge, OPEN.top],
+          [OPEN.free, OPEN.freeTop],
+          [OPEN.free, OPEN.freeBottom],
+          [OPEN.hinge, OPEN.bottom],
+        ],
+        { preserveVertices: true },
+      ),
+      line(2, [OPEN.free - 3, 42], [OPEN.free - 3, 52]),
+    ]),
     // Pass 3: shadow in the open compartment.
     hatch(
       [

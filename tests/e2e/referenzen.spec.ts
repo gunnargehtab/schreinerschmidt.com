@@ -99,6 +99,25 @@ test.describe('Referenzen overview', () => {
   });
 });
 
+test.describe('Referenzen overview, keyboard', () => {
+  test('cards further down show their focus ring', async ({ page }) => {
+    await page.goto('referenzen/');
+    // From the fourth card on, `content-visibility: auto` skips cards out of view. Its paint
+    // containment would clip the outline of the link that fills the card.
+    const item = page
+      .locator('.refs .gallery__item:nth-child(n + 4)', { has: page.locator('a.project-card__link') })
+      .first();
+    const link = item.locator('a.project-card__link');
+    await expect(item).toHaveCSS('content-visibility', 'auto');
+    await page.keyboard.press('Shift');
+    await link.focus();
+    await expect(link).toHaveCSS('outline-style', 'solid');
+    await expect(item).toHaveCSS('content-visibility', 'visible');
+    await link.blur();
+    await expect(item).toHaveCSS('content-visibility', 'auto');
+  });
+});
+
 test.describe('Referenzen overview without JS', () => {
   test.use({ javaScriptEnabled: false });
 

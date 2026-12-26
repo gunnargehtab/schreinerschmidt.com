@@ -46,7 +46,7 @@
   "devDependencies": {
     "@astrojs/check": "0.9.12",
     "@axe-core/playwright": "4.14.0",
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.66.1",
     "@types/node": "26.6.6",
     "@types/three": "0.187.0",
     "chrome-launcher": "1.2.3",

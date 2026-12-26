@@ -1,7 +1,8 @@
 ---
 // Home (docs/design-system.md §8 "Home"): the 12 sections in order. Copy: src/content/pages/home.yaml.
 // Section 1 (banner, header) and 12's footer come from BaseLayout; exactly one h1, rendered by HomeHero.
-// Below the fold only: the sketch→photo reveal, the stagger on grids and the drawing teaser.
+// Below the fold only: the sketch→photo wipe on its pinned stage, the stagger on grids and the
+// drawing teaser.
 import BaseLayout from '../layouts/BaseLayout.astro';
 import BeforeAfter from '../components/sections/BeforeAfter.astro';
 import CtaBand from '../components/sections/CtaBand.astro';
@@ -56,6 +57,7 @@ const stats: Stat[] = copy.stats.items.map((item) => ({
 }));
 
 const { hero } = copy;
+const wardrobePhoto = wardrobe.data.cover.src;
 const configuratorMark = marked(copy.configurator);
 const careersMark = marked(copy.careers);
 ---
@@ -85,15 +87,20 @@ const careersMark = marked(copy.careers);
     </div>
   </section>
 
-  <section class="section section--alt" aria-labelledby="entwurf-title">
+  {/* The site's one pinned scene (design-system §3 "Sketch → photo"); `--ar` sizes the figure on the stage. */}
+  <section
+    class="section section--alt stage"
+    aria-labelledby="entwurf-title"
+    style={`--ar: ${wardrobePhoto.width} / ${wardrobePhoto.height}`}
+  >
     <div class="split">
       <figure class="split__media frame">
         <SketchPhoto
-          photo={wardrobe.data.cover.src}
+          photo={wardrobePhoto}
           sketch={sketchPhoto}
           alt={wardrobe.data.cover.alt}
-          sizes="(min-width: 64rem) 42rem, 100vw"
-          width={672}
+          sizes="(min-width: 64rem) 60rem, 100vw"
+          width={960}
         />
       </figure>
       <div class="split__text stack">
@@ -187,7 +194,7 @@ const careersMark = marked(copy.careers);
   )}
 
   <section class="section section--alt" aria-labelledby="konfigurator-title">
-    <div class="split split--reverse">
+    <div class="split split--reverse" data-assemble>
       <div class="split__text stack">
         <h2 id="konfigurator-title">{shy(copy.configurator.h2)}</h2>
         <p>
@@ -328,6 +335,78 @@ const careersMark = marked(copy.careers);
     @container section (inline-size >= 48rem) {
       .claims {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  }
+
+  /*
+   * The pinned stage of "Vom Entwurf zum Werkstück" (design-system §3 "Sketch → photo"): the section
+   * is 180svh tall, and its content sticks below the header, centred, while the straight edge
+   * crosses the figure. Scenes tier only, on screen, and only in windows of at least 40rem height;
+   * everything else (reduced motion, no view timelines, short windows, 200 % zoom, print) keeps the plain
+   * section above.
+   *
+   * The stage's view timeline is inset by the header, so `contain` is exactly the pinned stretch;
+   * SketchPhoto takes it through `--sp-timeline`.
+   */
+  @layer motion {
+    @media screen and (prefers-reduced-motion: no-preference) and (min-height: 40rem) {
+      @supports (animation-timeline: view()) {
+        .stage {
+          --sp-timeline: --stage;
+          --_stage: calc(100svh - var(--header-sticky-h));
+          --_pad: var(--space-m);
+          --_frame: var(--space-s);
+          block-size: 180svh;
+          padding-block: 0;
+          align-content: start;
+          view-timeline-name: --stage;
+          view-timeline-axis: block;
+          view-timeline-inset: var(--header-sticky-h) 0px;
+        }
+
+        .stage > .split {
+          /* The photo's height: 65svh, or what the text below it leaves of the stage. */
+          --_photo: min(65svh, var(--_stage) - 2 * var(--_pad) - 2 * var(--_frame) - var(--space-l) - 15rem);
+          /* The figure is sized from that height, so the crop marks stay on the photo. */
+          --_figure: calc(var(--_photo) * var(--ar) + 2 * var(--_frame));
+          position: sticky;
+          inset-block-start: var(--header-sticky-h);
+          box-sizing: border-box;
+          min-block-size: var(--_stage);
+          padding-block: var(--_pad);
+          align-content: center;
+        }
+
+        /* The scene has the stage to itself, so the figure takes the width it can get. */
+        .stage .split__media {
+          inline-size: min(100%, var(--_figure));
+        }
+
+        /* An upright window keeps the photo above the text at every width: it has the height for it. */
+        @media (orientation: portrait) {
+          .stage > .split {
+            grid-template-columns: minmax(0, 1fr);
+            gap: var(--space-l);
+          }
+        }
+
+        /*
+         * Side by side, the text has the whole stage height, so the photo gets its 65svh, and the
+         * pair may use the breakout width. The text column gives way first (down to 18rem); with
+         * room to spare the pair stays together in the middle.
+         */
+        @media (orientation: landscape) {
+          @container section (inline-size >= 48rem) {
+            .stage > .split {
+              --_photo: min(65svh, var(--_stage) - 2 * var(--_pad) - 2 * var(--_frame));
+              grid-column: breakout;
+              grid-template-columns: minmax(0, var(--_figure)) minmax(18rem, 1fr);
+              inline-size: min(100%, var(--_figure) + var(--space-xl) + 26rem);
+              justify-self: center;
+            }
+          }
+        }
       }
     }
   }

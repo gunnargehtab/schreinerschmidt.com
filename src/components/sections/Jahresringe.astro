@@ -1,9 +1,10 @@
 ---
 // Jahresringe (docs/design-system.md §8 Über uns, plan §4.4): seeded growth rings generated at
 // build (src/lib/rings.ts), sticky on the left, with an <ol> of <time> milestones on the right.
-// On narrow containers the rings sit small above the list. Milestone rings are accent-coloured in
-// base CSS; where scroll-driven animations exist, each ring lights up when its milestone scrolls
-// into view (motion.css binds `data-milestone="n"` to the timeline `--m<n>`, n ≤ MAX_TIMELINES).
+// On narrow containers the rings sit small above the list. Base CSS shows the whole tree with the
+// milestone rings in the accent colour. Where view timelines exist the tree grows with the reader
+// (the scene at the end of the <style> below): the years up to a milestone grow, one after the
+// other, while that milestone crosses a line at 68 % of the window height, and its ring turns red.
 // Milestones are props; the page passes them from src/content/pages/ueber-uns.yaml. The defaults
 // below are SAMPLES for the demo, every one flagged `placeholder` until the owner confirms them.
 import { getEntry } from 'astro:content';
@@ -27,7 +28,7 @@ interface Props {
   class?: string;
 }
 
-/** motion.css declares this many per-milestone timelines (`--m1` … `--m8`). */
+/** The styles below declare this many per-milestone timelines (`--m1` … `--m8`). */
 const MAX_TIMELINES = 8;
 
 const settings = await getEntry('settings', 'site');
@@ -60,7 +61,7 @@ const { milestones = SAMPLES, from = masterSince, to = buildYear, caption, class
 
 const sorted = [...milestones].sort((a, b) => a.year - b.year);
 if (sorted.length > MAX_TIMELINES) {
-  throw new Error(`Jahresringe: at most ${MAX_TIMELINES} milestones (motion.css timelines), got ${sorted.length}`);
+  throw new Error(`Jahresringe: at most ${MAX_TIMELINES} milestones (view timelines), got ${sorted.length}`);
 }
 const rings = renderRings({ from, to, milestones: sorted.map((m) => m.year), seed: from });
 const years = to - from + 1;
@@ -98,8 +99,6 @@ const figureCaption =
     }
 
     .jahresringe__rings {
-      position: sticky;
-      inset-block-start: calc(var(--header-sticky-h) + var(--space-m));
       inline-size: min(100%, 14rem);
       margin: 0 auto;
       color: var(--sketch);
@@ -115,7 +114,7 @@ const figureCaption =
       fill: currentColor;
     }
 
-    /* Milestones are the finished, accent state; motion.css only adds the scroll-bound reveal. */
+    /* Milestones are the finished, accent state; the growth scene below only leads up to it. */
     .jahresringe__rings :global(.rings__ring--mark) {
       stroke: var(--accent);
       stroke-width: 2.5;
@@ -171,12 +170,224 @@ const figureCaption =
         grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
       }
 
+      /* Sticky only beside the list. Above it (one column) Chromium lets a sticky grid item travel
+         through the whole grid, and the rings lay on top of the milestones. */
       .jahresringe__rings {
+        position: sticky;
+        inset-block-start: calc(var(--header-sticky-h) + var(--space-m));
         inline-size: min(100%, 26rem);
       }
 
       .jahresringe__list {
         padding-block: var(--space-l);
+      }
+    }
+  }
+
+  /*
+   * Growth scene (docs/design-system.md §8 Über uns, §6 "Scenes"). src/lib/rings.ts nests the years
+   * and gives each one a pair of scales that cancel. `from { transform: none }` removes the outer
+   * one, which shrinks the year, and all years outside it, onto the ring before: the tree is as
+   * thick as the years that have grown so far, and every scroll position shows whole rings.
+   *
+   * Each year waits its turn. Its place in the queue is counted down the nesting with two inherited
+   * numbers that take turns (an element cannot add to its own value): the year reads `--rings-next`
+   * from the group around it, the group inside it writes the next one.
+   */
+  @property --rings-at {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0;
+  }
+
+  @property --rings-next {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0;
+  }
+
+  @layer motion {
+    @media (prefers-reduced-motion: no-preference) {
+      @supports (animation-timeline: view()) and (timeline-scope: --a) {
+        .jahresringe {
+          timeline-scope: --m1, --m2, --m3, --m4, --m5, --m6, --m7, --m8;
+        }
+
+        /*
+         * Below 48rem the rings are not sticky and have left the screen when the list arrives, so
+         * the figure itself is every milestone's timeline, and the tree is complete at `cover 45%`,
+         * with the figure still in full view.
+         */
+        .jahresringe__rings {
+          view-timeline-name: --m1, --m2, --m3, --m4, --m5, --m6, --m7, --m8;
+          view-timeline-axis: block;
+        }
+
+        .jahresringe__rings :global([data-year]) {
+          --rings-at: var(--rings-next);
+          animation-name: ring-grow;
+          animation-timing-function: linear;
+          animation-fill-mode: both;
+          animation-timeline: var(--_timeline, none);
+          animation-range-start: entry 0%;
+          animation-range-end: cover 45%;
+        }
+
+        .jahresringe__rings :global([data-year] > g) {
+          --rings-next: calc(var(--rings-at) + 1);
+        }
+
+        /* The first year of a group names the timeline; the nesting hands it down. */
+        .jahresringe__rings :global([data-milestone='1']) {
+          --_timeline: --m1;
+        }
+
+        .jahresringe__rings :global([data-milestone='2']) {
+          --_timeline: --m2;
+        }
+
+        .jahresringe__rings :global([data-milestone='3']) {
+          --_timeline: --m3;
+        }
+
+        .jahresringe__rings :global([data-milestone='4']) {
+          --_timeline: --m4;
+        }
+
+        .jahresringe__rings :global([data-milestone='5']) {
+          --_timeline: --m5;
+        }
+
+        .jahresringe__rings :global([data-milestone='6']) {
+          --_timeline: --m6;
+        }
+
+        .jahresringe__rings :global([data-milestone='7']) {
+          --_timeline: --m7;
+        }
+
+        .jahresringe__rings :global([data-milestone='8']) {
+          --_timeline: --m8;
+        }
+
+        /* The milestone ring turns red while it grows, on the same stretch of scroll. */
+        .jahresringe__rings :global(.rings__ring--mark) {
+          animation-name: ring-mark;
+          animation-timing-function: linear;
+          animation-fill-mode: both;
+          animation-timeline: var(--_timeline, none);
+          animation-range-start: entry 0%;
+          animation-range-end: cover 45%;
+        }
+
+        /*
+         * From 48rem the rings stick beside the list, and each milestone is the timeline of its own
+         * group. The inset puts the line a milestone has to cross level with the tree instead of at
+         * the lower edge of the window.
+         */
+        @container section (inline-size >= 48rem) {
+          .jahresringe__rings {
+            view-timeline-name: none;
+          }
+
+          .jahresringe__item {
+            view-timeline-axis: block;
+            view-timeline-inset: 0% 32%;
+          }
+
+          .jahresringe__item:nth-child(1) {
+            view-timeline-name: --m1;
+          }
+
+          .jahresringe__item:nth-child(2) {
+            view-timeline-name: --m2;
+          }
+
+          .jahresringe__item:nth-child(3) {
+            view-timeline-name: --m3;
+          }
+
+          .jahresringe__item:nth-child(4) {
+            view-timeline-name: --m4;
+          }
+
+          .jahresringe__item:nth-child(5) {
+            view-timeline-name: --m5;
+          }
+
+          .jahresringe__item:nth-child(6) {
+            view-timeline-name: --m6;
+          }
+
+          .jahresringe__item:nth-child(7) {
+            view-timeline-name: --m7;
+          }
+
+          .jahresringe__item:nth-child(8) {
+            view-timeline-name: --m8;
+          }
+
+          .jahresringe__rings :global([data-year][data-milestone]) {
+            --rings-at: 0;
+          }
+
+          .jahresringe__rings :global(:is([data-year], .rings__ring--mark)) {
+            animation-range-start: entry 0%;
+            animation-range-end: entry 100%;
+          }
+        }
+
+        /*
+         * The queue: one year after the other. It needs math in the ranges, which Safari 26 does not
+         * parse (design-system §10). The values hold `var()`, so a plain declaration before them
+         * would be no fallback: they only turn invalid at computed-value time, and every year would
+         * get its whole timeline and never finish in view. Hence the gate. Without it the years of a
+         * group grow together, on the ranges above.
+         *
+         * Phones: a rem of scroll apart, the last of 18 years is done at `cover 45%`. More years
+         * start earlier than the figure can show; `min()` still ends them there.
+         * Beside the list: the queue starts again with every group; a year takes 3.5rem of scroll and
+         * the next one follows 1.25rem behind, so one year is unhurried and seven do not hold up the
+         * next milestone.
+         */
+        @supports (animation-range-start: entry calc(1rem + 1%)) {
+          .jahresringe__rings :global(:is([data-year], .rings__ring--mark)) {
+            animation-range-start: cover min(45%, 45% - 21rem + var(--rings-at) * 1rem);
+            animation-range-end: cover min(45%, 45% - 17rem + var(--rings-at) * 1rem);
+          }
+
+          @container section (inline-size >= 48rem) {
+            .jahresringe__rings :global(:is([data-year], .rings__ring--mark)) {
+              animation-range-start: entry calc(var(--rings-at) * 1.25rem);
+              animation-range-end: entry calc(var(--rings-at) * 1.25rem + 3.5rem);
+            }
+          }
+        }
+      }
+    }
+
+    /* Hidden until its turn (a discrete flip at 0 %, no fade): a year that waits would lie on the
+       ring before it and thicken or discolour that line. It appears on that ring and moves out.
+       The end value is spelled out: without it the ring returns to the visibility it inherits from
+       the year around it, and Firefox keeps the value from when that one was still hidden. */
+    @keyframes ring-grow {
+      from {
+        transform: none;
+        visibility: hidden;
+      }
+
+      to {
+        visibility: visible;
+      }
+    }
+
+    /* currentColor (the figure's --sketch), not a light-dark() token: Chrome interpolates
+       light-dark() inside keyframes to garbage (oklab with chroma > 10). */
+    @keyframes ring-mark {
+      0%,
+      50% {
+        stroke: currentColor;
+        stroke-width: 1.25;
       }
     }
   }

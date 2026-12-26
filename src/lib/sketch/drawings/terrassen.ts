@@ -1,7 +1,8 @@
 // Terrassen: deck boards on a substructure, cut away, in cavalier oblique (service icon, 96 viewBox).
 // Pass 1 is the ground and the depth direction, pass 2 the laid boards (front edge + top face),
 // the joist and its pads, pass 3 the joist's face, pass 4 the next board in red, lifted into place.
-import { back, construction, hatch, line, polygon, rect, topFace, box, type Drawing } from '../primitives';
+// Moving part (§3): `diele`, the red board; moved back by LIFT it lies in its gap.
+import { back, construction, hatch, line, part, polygon, rect, topFace, box, type Drawing } from '../primitives';
 
 const FRONT_Y = 64;
 const BOARD = { w: 11, gap: 2, thickness: 3, depth: 44 };
@@ -36,9 +37,11 @@ export const terrassen: Drawing = {
     // Pass 3: the joist face.
     hatch(box(JOIST.x, JOIST.y, JOIST.w, JOIST.h), -30, 3),
     // Pass 4: the fifth board, not yet down.
-    polygon(4, topFace(nextX + LIFT[0], FRONT_Y + LIFT[1], BOARD.w, BOARD.depth), {
-      preserveVertices: true,
-      roughness: 0.6,
-    }),
+    ...part('diele', [
+      polygon(4, topFace(nextX + LIFT[0], FRONT_Y + LIFT[1], BOARD.w, BOARD.depth), {
+        preserveVertices: true,
+        roughness: 0.6,
+      }),
+    ]),
   ],
 };

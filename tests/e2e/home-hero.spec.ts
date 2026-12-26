@@ -1,8 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
+import { requireTriggers, supportsTriggers } from '../helpers/motion-tiers';
 
 // Home hero and StatCounter (docs/design-system.md §5, §6, §8). Navigate relative to the base.
-// Engine-independent checks carry @cross-engine: Firefox is the "finished state" reference
-// (no scroll-driven animations), Chromium the enhanced path.
+// Engine-independent checks carry @cross-engine. The enhanced path is checked in Chromium: the frame is
+// scrubbed; in the triggered tier the annotations and the counters play once when they come into view
+// (§6 "Engine tiers").
 
 const WIDTHS = [320, 360, 390, 768, 1024, 1280, 1440];
 
@@ -35,7 +37,32 @@ const visibleLineState = (page: Page) =>
       .filter((el) => el.checkVisibility())
       .map((el) => getComputedStyle(el).scale);
   }, VISIBLE_LINES);
+const drawn = (scale: string) => scale === 'none' || scale === '1' || scale === '1 1';
 
+/** The headline Maßlinie: the `::before` of the accent phrase, measured against the phrase's own box. */
+const headlineMass = (page: Page) =>
+  page.evaluate(() => {
+    const em = document.querySelector('.hero__title em')!;
+    const line = getComputedStyle(em, '::before');
+    const text = getComputedStyle(em);
+    const box = em.getBoundingClientRect();
+    return {
+      content: line.content,
+      animation: line.animationName,
+      scale: line.scale,
+      clipPath: line.clipPath,
+      // Used values of an absolutely positioned box: px.
+      top: Number.parseFloat(line.top),
+      height: Number.parseFloat(line.height),
+      width: Number.parseFloat(line.width),
+      emWidth: box.width,
+      fontSize: Number.parseFloat(text.fontSize),
+      lineHeight: Number.parseFloat(getComputedStyle(em.closest('h1')!).lineHeight),
+      textOpacity: text.opacity,
+      textTranslate: text.translate,
+      textAnimation: text.animationName,
+    };
+  });
 test.describe('home hero @cross-engine', () => {
   test('the LCP image is eager, visible at load and never clipped away', async ({ page }) => {
     await page.goto('');
@@ -77,6 +104,49 @@ test.describe('home hero @cross-engine', () => {
     await expect(rating.locator('a')).toHaveCount(0); // profile URL is a placeholder
   });
 
+  test('the accent phrase is measured: a Maßlinie above it, drawn once at load', async ({ page }) => {
+    await page.goto('');
+    await page.evaluate(() => document.fonts.ready);
+    const line = await headlineMass(page);
+    expect(line.content).toBe('""');
+    // As wide as the phrase (the ticks overhang a little), a few pixels tall, and above the glyphs:
+    // it ends in the top fifth of an em, the capitals start below that.
+    expect(line.width).toBeGreaterThanOrEqual(line.emWidth);
+    expect(line.width).toBeLessThanOrEqual(line.emWidth + line.fontSize * 0.3);
+    expect(line.height).toBeGreaterThanOrEqual(5);
+    expect(line.top + line.height).toBeLessThanOrEqual(line.fontSize * 0.2);
+    // Room for it: the title's line height is 1.2 (§5 Heroes).
+    expect(line.lineHeight / line.fontSize).toBeCloseTo(1.2, 2);
+    // Time-based, in every engine, with the keyframes of every Maßlinie (scale only); the text itself
+    // is never hidden, moved or animated.
+    expect(line.animation).toBe('mass-draw');
+    expect(line.clipPath).toBe('none');
+    expect(line.textOpacity).toBe('1');
+    expect(line.textTranslate).toBe('none');
+    expect(line.textAnimation).toBe('none');
+    // 900 ms after a 380 ms wait: the line is at full length.
+    await expect.poll(async () => drawn((await headlineMass(page)).scale), { timeout: 5000 }).toBe(true);
+  });
+
+  test('the annotations keep their colours on the photo in the dark theme', async ({ page }) => {
+    const colours = async (colorScheme: 'light' | 'dark') => {
+      await page.emulateMedia({ colorScheme });
+      await page.goto('');
+      return page.evaluate(() => {
+        const background = (selector: string) => getComputedStyle(document.querySelector(selector)!).backgroundColor;
+        return {
+          page: background('body'),
+          line: background('.hero__annotations .mass__line'),
+          label: background('.hero__annotations .mass__label'),
+        };
+      });
+    };
+    const light = await colours('light');
+    const dark = await colours('dark');
+    expect(dark.page, 'the dark theme is on').not.toBe(light.page);
+    expect(dark).toEqual({ ...light, page: dark.page });
+  });
+
   test('counters show their final figures as real text', async ({ page }) => {
     await page.goto('');
     const stats = page.locator('.stat');
@@ -85,11 +155,13 @@ test.describe('home hero @cross-engine', () => {
     expect(nums[0]).toMatch(/^\d{2}$/); // years since 2010
     expect(nums[1]).toBe('115');
     expect(nums[2]).toBe('5,0');
-    // Where scroll-driven animations are missing (Firefox) the number itself is the visible text.
-    const supported = await page.evaluate(() => CSS.supports('animation-timeline: view()'));
-    if (!supported) {
+    // Only the triggered tier counts. Everywhere else, where the figure would have to be scrubbed, the
+    // number itself is the visible text and nothing is attached to it.
+    if (!(await supportsTriggers(page))) {
       const num = page.locator('.stat__num').nth(1);
       await expect(num).toHaveCSS('clip-path', 'none');
+      await expect(page.locator('.stat__value').nth(1)).toHaveCSS('animation-name', 'none');
+      await page.locator('.stats').scrollIntoViewIfNeeded();
       await expect(page.locator('.stat__value').nth(1)).toHaveCSS('animation-name', 'none');
     }
   });
@@ -103,6 +175,11 @@ test.describe('home hero @cross-engine', () => {
     const lines = await visibleLineState(page);
     expect(lines.length).toBeGreaterThan(0);
     for (const scale of lines) expect(scale).toBe('none');
+    const headline = await headlineMass(page);
+    expect(headline.content).toBe('""');
+    expect(headline.animation).toBe('none');
+    expect(headline.scale).toBe('none');
+    expect(headline.clipPath).toBe('none');
     // Scrolling never opens the frame: the media is still inset once it is in view.
     await page.locator('.hero__media').scrollIntoViewIfNeeded();
     await expect.poll(async () => (await heroInset(page)) ?? -1).toBeGreaterThan(0);
@@ -141,30 +218,66 @@ test.describe('home hero enhancements (chromium)', () => {
     await expect.poll(async () => (await heroInset(page)) ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(2);
   });
 
-  test('annotations draw once after load and end at the finished line', async ({ page }) => {
+  test('annotations wait below the fold and draw once when they come into view', async ({ page }) => {
     await page.goto('');
-    expect((await visibleLineState(page)).length).toBeGreaterThan(0);
-    await expect
-      .poll(async () => (await visibleLineState(page)).every((s) => s === 'none' || s === '1' || s === '1 1'), {
-        timeout: 6000,
-      })
-      .toBe(true);
+    await requireTriggers(page);
+    // A Maßlinie that is not fully in view yet is pending: paused on its first keyframe, not drawn
+    // out of sight. (At 1280 × 720 and on phones the horizontal one is below the fold.)
+    const atLoad = await page.evaluate((selector) => {
+      return [...document.querySelectorAll(selector)]
+        .filter((el) => el.checkVisibility())
+        .map((el) => ({
+          inView: el.closest('.mass')!.getBoundingClientRect().bottom <= window.innerHeight,
+          scale: getComputedStyle(el).scale,
+          states: el.getAnimations().map((a) => a.playState),
+        }));
+    }, VISIBLE_LINES);
+    const waiting = atLoad.filter((line) => !line.inView);
+    expect(waiting.length, 'lines below the fold at load').toBeGreaterThan(0);
+    for (const line of waiting) {
+      expect(line.states).toEqual(['paused']);
+      expect(drawn(line.scale), `scale ${line.scale}`).toBe(false);
+    }
+    // In view: every line draws and ends at the finished line.
+    await page.locator('.hero__media').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await expect.poll(async () => (await visibleLineState(page)).every(drawn), { timeout: 6000 }).toBe(true);
+    // Once: leaving and coming back does not draw them again.
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await page.locator('.hero__media').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    expect((await visibleLineState(page)).every(drawn)).toBe(true);
   });
 
-  test('the counter settles on the final figure', async ({ page }) => {
+  test('the counters wait for their row, count once and rest on the final figure', async ({ page }) => {
     await page.goto('');
-    await page.locator('.stats').scrollIntoViewIfNeeded();
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await requireTriggers(page);
+    const counter = () =>
+      page.evaluate(() => {
+        const value = document.querySelectorAll('.stat__value')[1]!;
+        return {
+          n: getComputedStyle(value).getPropertyValue('--n'),
+          states: value.getAnimations().map((a) => a.playState),
+          inView: value.getBoundingClientRect().top < window.innerHeight,
+        };
+      });
+    const atLoad = await counter();
+    expect(atLoad.inView, 'the stats row starts below the fold').toBe(false);
+    expect(atLoad.states).toEqual(['paused']);
     // `--n` is the registered integer behind `counter(n)`; it must settle on `--to`.
-    await expect
-      .poll(() =>
-        page.evaluate(() => getComputedStyle(document.querySelectorAll('.stat__value')[1]!).getPropertyValue('--n')),
-      )
-      .toBe('115');
+    await page.locator('.stats').scrollIntoViewIfNeeded();
+    // (The eased count shows 115 a little before its 1.2 s are over; wait for the end.)
+    await expect.poll(counter, { timeout: 5000 }).toMatchObject({ n: '115', states: ['finished'] });
     const content = await page.evaluate(
       () => getComputedStyle(document.querySelectorAll('.stat__value')[1]!, '::after').content,
     );
     expect(content).toContain('counter(n)');
+    // At rest anywhere the figure is the final one: a little further, far away, and back again.
+    for (const scroll of [120, 4000, -4000]) {
+      await page.evaluate((dy) => window.scrollBy({ top: dy, behavior: 'instant' }), scroll);
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      expect(await counter()).toMatchObject({ n: '115', states: ['finished'] });
+    }
   });
 });
 

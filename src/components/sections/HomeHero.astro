@@ -1,10 +1,12 @@
 ---
 // Home hero (docs/design-system.md §5 Heroes, §6 "Hero inset → full-bleed", §8 Home 2).
 // Eyebrow, h1 with the Fraunces accent, lead, two CTAs, the RatingBadge, then the panorama: a
-// full-bleed <picture> clipped to the content column (base CSS = framed, the finished state for
-// Firefox and reduced motion) that opens to the viewport edges on `scroll(root)` where
+// full-bleed <picture> clipped to the content column (base CSS = framed, the finished state without
+// scroll timelines and with reduced motion) that opens to the viewport edges on `scroll(root)` where
 // scroll-driven animations exist (motion.css `hero-open`, clip-path only; the image itself is never
-// hidden or faded). Maßlinie annotations draw once over the photo; a Schriftfeld captions it.
+// hidden or faded). The accent phrase of the h1 is measured: a Maßlinie above it (pseudo-element of
+// the <em>) draws once at load. The Maßlinie annotations over the photo draw when they come into
+// view (at 1440 × 900 and on phones they are below the fold); a Schriftfeld captions the photo.
 // Art direction: 4:5 crop below 48rem with stacked CTAs, 21:9 from 48rem up. The LCP image is
 // eager with fetchpriority="high". Copy comes in as props (defaults = the spec text) so the
 // copywriter can feed src/content/pages/home.yaml without touching this file.
@@ -144,10 +146,10 @@ const [mobileAvif, mobileWebp, desktopAvif, desktopWebp, fallback] = await Promi
     </div>
     <div class="hero__annotations" aria-hidden="true">
       {annotations.horizontal && (
-        <Masslinie class="hero__mass hero__mass--h" label={annotations.horizontal} draw="load" />
+        <Masslinie class="hero__mass hero__mass--h" label={annotations.horizontal} draw="scroll" />
       )}
       {annotations.vertical && (
-        <Masslinie class="hero__mass hero__mass--v" label={annotations.vertical} orientation="v" draw="load" />
+        <Masslinie class="hero__mass hero__mass--v" label={annotations.vertical} orientation="v" draw="scroll" />
       )}
     </div>
     <figcaption class="hero__caption">
@@ -174,9 +176,52 @@ const [mobileAvif, mobileWebp, desktopAvif, desktopWebp, fallback] = await Promi
       margin-block-start: var(--space-s);
     }
 
+    /* Line height 1.2 instead of the display 1.05: the Maßlinie needs room below the row above. */
     .hero__title {
       font-size: var(--step-5);
+      line-height: 1.2;
       max-inline-size: var(--measure-hero);
+    }
+
+    /*
+     * Headline Maßlinie (§5 Heroes): the accent phrase is measured. One pseudo-element above the
+     * <em> paints the whole dimension as backgrounds, in the geometry of components/mass.css: the
+     * hairline, an extension line at each end and a 45° tick centred on each end point. No extra
+     * markup, and ::after stays free. Sizes follow the type but are whole, odd pixels, so the
+     * hairline sits on the centre row and stays sharp. The line lies on the top edge of the <em>'s
+     * box: clear of the ß below and nearer to the phrase than to the row above. The <em> is an
+     * inline-block so the line has one box to measure; the text itself is never hidden or moved.
+     */
+    .hero__title em {
+      --_mass: var(--accent);
+      --_tick: calc(round(0.09em, 2px) + 1px);
+      --_ext: calc(round(0.2em, 2px) + 1px);
+      position: relative;
+      display: inline-block;
+    }
+
+    .hero__title em::before {
+      --_end: calc((var(--_tick) - var(--hairline)) / 2);
+      --_stroke: linear-gradient(var(--_mass), var(--_mass));
+      --_slash: linear-gradient(
+        135deg,
+        transparent calc(50% - var(--hairline)),
+        var(--_mass) calc(50% - var(--hairline) / 2) calc(50% + var(--hairline) / 2),
+        transparent calc(50% + var(--hairline))
+      );
+      content: '';
+      position: absolute;
+      inset-block-start: calc((var(--hairline) - var(--_ext)) / 2);
+      inset-inline: calc(0.02em - var(--_end)) calc(-0.01em - var(--_end));
+      block-size: var(--_ext);
+      background:
+        var(--_slash) left center / var(--_tick) var(--_tick) no-repeat,
+        var(--_slash) right center / var(--_tick) var(--_tick) no-repeat,
+        var(--_stroke) left var(--_end) top / var(--hairline) 100% no-repeat,
+        var(--_stroke) right var(--_end) top / var(--hairline) 100% no-repeat,
+        var(--_stroke) center / calc(100% - var(--_tick) + var(--hairline)) var(--hairline) no-repeat;
+      transform-origin: 0 50%;
+      pointer-events: none;
     }
 
     .hero__aside > * + * {
@@ -236,11 +281,16 @@ const [mobileAvif, mobileWebp, desktopAvif, desktopWebp, fallback] = await Promi
       object-fit: cover;
     }
 
-    /* Annotations: Maßlinien in the content column, over the photo; pointer-events stay off. */
+    /*
+     * Annotations: Maßlinien in the content column, over the photo; pointer-events stay off. The
+     * photo is the same in both themes, so they keep the light colours in both: the pale red of the
+     * dark theme disappears on wood.
+     */
     .hero__annotations {
       grid-column: content;
       grid-row: 1;
       position: relative;
+      color-scheme: light;
       pointer-events: none;
     }
 
@@ -310,6 +360,29 @@ const [mobileAvif, mobileWebp, desktopAvif, desktopWebp, fallback] = await Promi
     @media (forced-colors: active) {
       .hero__mass :global(.mass__label) {
         background: Canvas;
+      }
+
+      /* Forced colours drop background gradients: opt the line out and paint it in the text colour. */
+      .hero__title em {
+        --_mass: CanvasText;
+      }
+
+      .hero__title em::before {
+        forced-color-adjust: none;
+      }
+    }
+  }
+
+  /*
+   * The headline Maßlinie draws once at load, from left to right, in every engine (§6 catalogue).
+   * Like every Maßlinie it is scaled (motion.css `mass-draw`, compositor only), so the far end mark
+   * runs along with the line. It waits for the page transition (--dur-3). Only the pseudo-element
+   * moves; base CSS shows the finished line.
+   */
+  @layer motion {
+    @media (prefers-reduced-motion: no-preference) {
+      .hero__title em::before {
+        animation: mass-draw var(--dur-4) var(--ease-pencil) var(--dur-3) both;
       }
     }
   }

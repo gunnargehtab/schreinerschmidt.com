@@ -118,7 +118,67 @@ const zoomProps = zoom ? { href: full, 'data-lightbox': '', 'data-caption': titl
 
     .project-card__media :global(img) {
       object-fit: cover;
-      transition: scale var(--dur-3) var(--ease-out);
+    }
+
+    /*
+     * Crop marks (§5 "ProjectCard"): eight ticks, two per corner, as if the photo were trimmed.
+     * Hover decoration only, so it rests invisible; hover and focus fade it in, and it closes in on
+     * the picture from just outside (compositor properties only).
+     */
+    .project-card__media::after {
+      --_h: linear-gradient(var(--cream), var(--cream));
+      content: '';
+      position: absolute;
+      inset: var(--space-2xs);
+      pointer-events: none;
+      /* A thin dark edge keeps the cream ticks visible on pale photos. */
+      filter: drop-shadow(0 0 1px var(--espresso));
+      background:
+        var(--_h) left top,
+        var(--_h) left top,
+        var(--_h) right top,
+        var(--_h) right top,
+        var(--_h) left bottom,
+        var(--_h) left bottom,
+        var(--_h) right bottom,
+        var(--_h) right bottom;
+      background-repeat: no-repeat;
+      background-size:
+        1.25rem 2px,
+        2px 1.25rem,
+        1.25rem 2px,
+        2px 1.25rem,
+        1.25rem 2px,
+        2px 1.25rem,
+        1.25rem 2px,
+        2px 1.25rem;
+      opacity: 0;
+      transition: opacity var(--dur-2) var(--ease-out);
+    }
+
+    :is(a.project-card__link, a.project-card__zoom):focus-visible .project-card__media::after {
+      opacity: 1;
+      scale: 1;
+    }
+
+    /* The media box is the view-transition source: the marks must not travel with the photo. */
+    :global(html:active-view-transition) .project-card__media::after {
+      display: none;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .project-card__media::after {
+        scale: 1.06;
+        transition:
+          opacity var(--dur-2) var(--ease-out),
+          scale var(--dur-2) var(--ease-out);
+      }
+    }
+
+    @media (forced-colors: active) {
+      .project-card__media::after {
+        forced-color-adjust: none;
+      }
     }
 
     .project-card__title {
@@ -150,10 +210,9 @@ const zoomProps = zoom ? { href: full, 'data-lightbox': '', 'data-caption': titl
         color: var(--accent);
       }
 
-      @media (prefers-reduced-motion: no-preference) {
-        a.project-card__link:hover .project-card__media :global(img) {
-          scale: 1.03;
-        }
+      :is(a.project-card__link, a.project-card__zoom):hover .project-card__media::after {
+        opacity: 1;
+        scale: 1;
       }
     }
   }
