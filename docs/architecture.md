@@ -459,6 +459,7 @@ jobs:
 **What the e2e tests check:**
 - **axe** on every page from `dist/**/index.html` + `404.html` (meta-refresh pages skipped), in light and dark, with tags `wcag2a/aa`, `wcag21a/aa`, `wcag22aa`.
 - **Keyboard:** skip link, visible focus, Esc closes the popover.
+- **Motion** (`motion-*.spec.ts`, design-system §6): at every resting position no visible card is transparent and no counter shows a wrong figure; after a full scroll nothing is pending; reduced motion, print and Firefox show the finished state (every catalogue element is listed in `motion-reduced.spec.ts`); the scenes at their start, middle and end; the pinned stage never cuts off its content.
 - **Zero third parties:** every request is same-origin, `data:` or `blob:`; `context.cookies()` is `[]`; storage stays empty until the user toggles something; no `securitypolicyviolation` events.
 
 **Dist tests** (Vitest project `dist`, using node-html-parser):

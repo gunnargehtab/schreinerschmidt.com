@@ -391,8 +391,7 @@ OKLCH tokens in `src/styles/tokens/color.css`, built with `light-dark()`. `[data
     - stretch goal: a Mannheim skyline in the footer.
 - **Sketch → photo.**
   - `scripts/make-sketch-variants.mjs` uses sharp to make a pixel-aligned "pencil" version of chosen photos: greyscale, edge convolution, invert and levels, then espresso tint on cream.
-  - On scroll the sketch crossfades into the photo, **below the fold only**. Above the fold, the photo is visible immediately and vector annotations draw over it.
-  - Fallback if the generated sketches look poor: crossfade from the service illustration instead.
+  - On scroll a red straight edge crosses the drawing and leaves the photo behind it (until 2026-12-26: a crossfade), **below the fold only**. Above the fold, the photo is visible immediately and vector annotations draw over it.
 - **Jahresringe (tree rings).** Seeded generative SVG growth rings (`src/lib/rings.ts`) for the Über-uns timeline, 2010 to today.
 - **Wordmark.**
   - Phase 1: crop the PNG wordmark and use it as a CSS mask filled with `--wordmark`, so it follows the theme. The tagline becomes legible live text.
@@ -407,7 +406,8 @@ Browsers today: Chrome/Edge 155, Safari 27, Firefox 157.
 |---|---|---|---|
 | **Cross-document View Transitions** (`@view-transition`, `view-transition-class`, types via `pageswap`/`pagereveal` + Navigation API) | Every navigation: card→detail morphs (`proj-<slug>`, `hero-media-<service>`), persistent header, title swap, direction-aware slides | Chrome, Safari 18.2+ | Instant navigation (Firefox) |
 | Same-document View Transitions | Referenzen filter, lightbox, theme switch, wizard steps | All three | Instant |
-| **Scroll-driven animations** (`view()`, `scroll()`, `timeline-scope`) | Reveals staggered with `sibling-index()`, hero inset → full-bleed, sketch draw-on, sketch → photo, `@property` count-up counters, header condensing, process Masslinie, Jahresringe highlight | Chrome, Safari 26+ | Finished state (Firefox) |
+| **Scroll-driven animations** (`view()`, `scroll()`, `timeline-scope`) | Pictures that follow the scroll: hero inset → full-bleed, sketch → photo wipe, opening cabinet, growing Jahresringe, header condensing | Chrome, Safari 26+ | Finished state (Firefox) |
+| **Scroll-triggered animations** (`animation-trigger`, `timeline-trigger`; since 2026-12-26) | Content that plays once: card reveals with `sibling-index()` stagger, sketch draw-on, `@property` count-up counters, Masslinien, rating stars | Chrome, Edge 146+ | Short scroll-driven range (Safari 26+), finished state (Firefox) |
 | **Speculation Rules** (inline, `prerender` moderate) | All internal links except `konfigurator/*` (prefetch only) and `*/danke/` | Chrome | Normal navigation |
 | Popover API + `@starting-style` + `allow-discrete` | Mobile nav sheet, Leistungen dropdown, theme picker, jargon tips | All | — |
 | Invoker commands (`commandfor`/`command`) + `popovertarget` | Navigation, lightbox, dialogs | All current; `popovertarget` covers older Safari without JS | 0.4 KB JS for dialogs |
@@ -427,12 +427,13 @@ Browsers today: Chrome/Edge 155, Safari 27, Firefox 157.
 **Deliberately not used:**
 - **CSS carousels:** there are only 3 testimonials, so a grid works better, and the controls are Chrome-only.
 - **WebGPU:** +75–110 KB gz for no visual gain in this scene. The renderer adapter allows a switch later.
-- **Other features with too little support:** interest invokers, `if()`, typed `attr()`, `@function`, `random()`, `reading-flow`, scroll-triggered animations, JPEG XL, `@scope` for critical styles.
+- **Other features with too little support:** interest invokers, `if()`, typed `attr()`, `@function`, `random()`, `reading-flow`, JPEG XL, `@scope` for critical styles.
+- **Reversed on 2026-12-26: scroll-triggered animations.** They were on this list for thin support. As a progressive enhancement they replace scroll-scrubbed content, which left cards half faded and counters on wrong figures whenever a visitor stopped scrolling (design-system §0.9, §6 "Engine tiers"). Without support nothing is lost. To undo: delete the triggered tier and drop the `not (animation-trigger …)` half of the fallback gate.
 
 **Motion rules (non-negotiable):**
-- **Finished state by default.** Base CSS always renders the end state. Hidden start states exist only inside `@keyframes` (`fill-mode: both`), within `@media (prefers-reduced-motion: no-preference)` plus `@supports (animation-timeline: …)`. Declare `animation-timeline` *after* the `animation` shorthand, which resets it.
+- **Finished state by default.** Base CSS always renders the end state. Hidden start states exist only inside `@keyframes` (`fill-mode: both`), within `@media (prefers-reduced-motion: no-preference)` plus `@supports (animation-timeline: …)` or `@supports (animation-trigger: …)`. Use the animation longhands: the shorthand resets the timeline and the trigger (design-system §6).
 - **Never hide content while loading.** The LCP image's visibility is never animated. No preloaders, no artificial delays, and nothing loops or autoplays longer than 5 s.
-- **Compositor-friendly properties only** (opacity, transform). Allowed exceptions: `stroke-dashoffset` on small SVGs, the hero `clip-path`, the counters, and details `block-size`.
+- **Compositor-friendly properties only** (opacity, transform). Allowed exceptions: `stroke-dashoffset` on small SVGs, the hero `clip-path`, the counters, details `block-size`, and since 2026-12-26 the before/after divider (on a click, a key press or its one-time hint) and the 36 px configurator tick.
 - **View-transition naming:**
   - Names come from `src/lib/vt.ts`, a per-page registry that **throws on duplicates** and only emits ASCII idents.
   - Direction types (forward / back / lateral, from URL depth) are set by a hashed inline head script.

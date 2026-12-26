@@ -211,7 +211,7 @@ html { hyphens: manual; overflow-wrap: break-word; }
 - **Subgrid** is used for card rows (`grid-row: span 4; grid-template-rows: subgrid`), process steps, footer columns, fact `<dl>`s and the contact form.
 - **Containers:** every `.section` is `container: section / inline-size`. Cards are `container: card / inline-size`, and the header is `container: header`.
 - **Container style queries** (`@container style(--on: panel)`) are progressive enhancement.
-- **Viewport media queries** are used only for prefers-\*, hover, and the sticky-header height tokens.
+- **Viewport media queries** are used only for prefers-\*, hover, the sticky-header height tokens, and the pinned stage and its wipe (`screen`, height and orientation of the window decide whether a scene can be pinned at all).
 
 ### Spacing scale
 
@@ -297,31 +297,33 @@ Example: `--space-s: clamp(1rem, 0.9167rem + 0.3704vw, 1.25rem)`. Generate the r
 - **The path draws, the group moves.** `stroke-dashoffset` animates on `path`; `translate`, `rotate` and `scale` on `[data-part]`. They never share an element. Values are viewBox units, pivots are `transform-origin` in viewBox coordinates.
 - **Finished state** = the drawing as defined. A start position exists only in keyframes; a hover position only as a transition target.
 - **Hover uses transitions**, not keyframes, so it can be interrupted at any time. Pointer: `@media (hover: hover)`; keyboard: `:has(a:focus-visible)` gets the same motion.
+- **Order:** a part moves only once its drawing stands (2200 ms after the trigger, 1900 ms where only the black passes are needed). In `entwurf` and `fertigung` the red pass waits for the tool that makes it. Parts that *are* the red pass wait for the redraw on hover, and return without delay.
+- **The cabinet runs on one number:** `--open` (`@property`, `<number>`, inherited, initial 1) is scrubbed on the svg. The scroll opens by `translate`, the hover closes by `transform`, both multiplied by `--open`, so the parts are exactly closed from any scroll position.
 - **Rules:** `src/styles/motion-sketch.css` (layer `motion`).
 
 | Drawing | Part | Once, in view | On hover / focus |
 |---|---|---|---|
 | konfigurator | `links`, `rechts`, `oben`, `unten` | Scrubbed: the closed cabinet opens into its parts along the construction lines (finished state = exploded) | The parts close while the CTA next to it is hovered or focused (wrapper `[data-assemble]`) |
-| montage | `bus`, `libelle` | The van drives in from the left, then the bubble of the spirit level settles | — |
+| montage | `bus`, `libelle` | The van pulls up forwards (its cab is on the left, so it comes from the right), then the bubble of the spirit level overshoots and settles | — |
 | beratung | `zollstock` | The folding rule unfolds around its joint | — |
 | entwurf | `bleistift` | The pencil travels along the red dimension line while the line is drawn | — |
 | fertigung | `hobel` | The plane slides along the bench, then the shaving curls off (red pass) | — |
 | pflege | `lappen` | The rag wipes twice | — |
-| moebel | `tuer` | — | The open door closes |
+| moebel | `tuer` | — | The open door swings to half closed (the same strokes, mirrored at the hinge, show no other position truthfully) |
 | fenster | `fluegel` | — | The right casement opens |
 | tueren | `blatt` | — | The leaf opens |
-| boeden | `stab` | — | The red plank is lifted |
-| terrassen | `diele` | — | The lifted board drops into its gap |
-| altbau | `gesims` | — | The cornice is lifted |
+| boeden | `stab` | — | The red plank is drawn, then lifted |
+| terrassen | `diele` | — | The lifted board is drawn, then laid into its gap |
+| altbau | `gesims` | — | The cornice is drawn, then lifted off with its cap board |
 | treppen | — | — | Handrail redraw only |
 
 **Sketch → photo: the straight-edge wipe** (below the fold only; `SketchPhoto.astro`):
 - `scripts/make-sketch-variants.mjs` creates a pixel-aligned pencil version of a photo with sharp: greyscale → edge convolution → invert/levels → espresso-on-cream tint.
-- The pencil layer lies **on top** and is cut away from left to right (`clip-path: inset(0 0 0 <x>)`) under a red straight edge that travels with the cut. Left of the edge is the photo, right of it the drawing: every stop is a picture. It replaces the crossfade of Phase 1, which showed a grey in-between and only finished as the figure left the middle of the screen.
+- The pencil layer lies **on top** and is cut away from left to right under a red straight edge that travels with the cut. **Transforms only**, so the pinned scene runs on the compositor: a clipping wrapper (`.sketch-photo__cut`) moves by `translate: 100% 0` while the image inside moves by the exact opposite, so the drawing stands still and only its left border travels. Left of the edge is the photo, right of it the drawing: every stop is a picture. It replaces the crossfade of Phase 1, which showed a grey in-between and only finished as the figure left the middle of the screen.
 - The edge (`--accent`, 2 px, overshooting the photo by the frame padding) draws itself in before it moves and retracts at the end.
-- **No opacity** is animated, on either layer. Outside the motion gate the pencil layer and the edge are `display: none`, so the photo is all there is.
-- **Timeline:** the element's own view timeline, `contain 10%` → `contain 80%`. A stage that pins the figure passes its timeline in `--sp-timeline`.
-- **Pinned scene on Home** ("Vom Entwurf zum Werkstück", the only one on the site): the section is 180svh tall and its content sticks below the header, centred, while the edge crosses the figure. Only with `(min-height: 40rem)` and only inside the motion gate; shorter windows (and 200 % zoom) get the unpinned default.
+- **No opacity** is animated, on either layer. Outside the motion gate the wrapper with the pencil layer and the edge are `display: none`, so the photo is all there is.
+- **Timeline:** the element's own view timeline `--sp`, `contain 10%` → `contain 80%` (0–12 % the edge draws in, 12–88 % it crosses, 88–100 % it retracts). A stage that pins the figure passes its timeline in `--sp-timeline`. In a low, wide window (`(height < 40rem) and (orientation: landscape)`, a phone on its side) `contain` is only a few pixels long, so the wipe runs from `cover 25%` to `cover 60%` there.
+- **Pinned scene on Home** ("Vom Entwurf zum Werkstück", the only one on the site): the section (`.stage`, view timeline `--stage`) is 180svh tall and its content sticks below the header, centred, while the edge crosses the figure. The figure has the stage to itself: up to 65svh tall, side by side with the text on the breakout width in landscape windows, always above the text in portrait ones. Only on `screen`, with `(min-height: 40rem)` and inside the motion gate; shorter windows (and 200 % zoom), print, reduced motion and Firefox get the plain section.
 
 ## 4. CSS architecture
 
@@ -413,7 +415,7 @@ html:has(#site-menu:popover-open) { overflow: hidden; }
 
 ### Heroes
 - **HomeHero / PageHero:** the LCP image gets `fetchpriority="high"` and `loading="eager"`, and is never hidden.
-- **Headline Maßlinie (Home):** the accent phrase „Holz nach Maß“ is measured: a 1 px `--accent` dimension line with extension lines and 45° ticks sits above it (pseudo-elements of the `em`, no extra markup). It draws once at load, from left to right (`--dur-4`, `--ease-pencil`), in every engine. The title's line height is 1.2 so the line clears the row above. The text itself is never hidden or moved.
+- **Headline Maßlinie (Home):** the accent phrase „Holz nach Maß“ is measured: a 1 px `--accent` dimension line with extension lines and 45° ticks sits above it (one pseudo-element of the `em`, painted with gradients, no extra markup). It draws once at load, from left to right (`--dur-4`, `--ease-pencil`, after `--dur-3` for the page transition), in every engine. The title's line height is 1.2 so the line clears the row above. The text itself is never hidden or moved.
 - **Annotations:** the decorative Maßlinien over the photo draw when they come **into view** (`draw="scroll"`), not at load: at 1440 × 900 and on phones they sit below the fold, so the load version finished before anyone could see it.
 - **PageHero contents:** h1 `.page-title` + Breadcrumbs + lead + optional media.
 
@@ -440,7 +442,7 @@ A short workshop clip behind the home panorama, if the owner shoots one (docs/ow
 - **ProjectCard:**
   - Structure: `<article>` → link → `img.vt-media`, then `h3` + meta ("Möbel · 2024").
   - **Image:** `--vt: proj-<slug>`, dominant-colour background, `alt=""` (the title names it), 4:3 `object-fit: cover`.
-  - **Hover / focus:** crop marks draw themselves into the four corners of the photo (`.project-card__media::after`, eight gradient ticks in `--cream`, 0 → 1.25rem, `--dur-2`), as if the photo were trimmed. They replace the 1.03 zoom.
+  - **Hover / focus:** crop marks close in on the four corners of the photo (`.project-card__media::after`, eight gradient ticks in `--cream`, 1.25rem; `opacity` 0 → 1 and `scale` 1.06 → 1, `--dur-2`), as if the photo were trimmed. They replace the 1.03 zoom.
 
 ### Testimonials
 - **Markup:** `<figure><blockquote><p>…</p></blockquote><figcaption><cite>…</cite>, Stadtteil · Leistung</figcaption></figure>` in a hairline grid with subgrid.
@@ -449,7 +451,7 @@ A short workshop clip behind the home panorama, if the owner shoots one (docs/ow
 
 ### StatCounter
 - **Technique:** `@property --n` (integer) behind `counter(n)` in `::after`; `motion.css` is authoritative.
-- **Triggered tier only:** the figures count up once in 1.2 s when the row comes into view and stop on the real number.
+- **Triggered tier only:** the figures count up once in 1.2 s and stop on the real number. The row triggers at its first pixel (`entry 0%`): any later and a waiting "0" would be visible.
 - **Everywhere else the number is simply there.** No scrubbed version: a visitor who stops scrolling would read a wrong figure as a fact.
 - **Markup:** `<span class="stat__value" style="--to:115; --digits:3"><span class="stat__num">115</span></span>`. The real number stays in the DOM (visually hidden while the counter shows).
 - "5,0" stays static, because counters are integers only.
@@ -457,7 +459,7 @@ A short workshop clip behind the home panorama, if the owner shoots one (docs/ow
 ### ProcessSteps
 - **Markup:** `<ol role="list">` with 5 `<li>`: number (`aria-hidden`), sketch, h3, p.
 - **Desktop:** 5 columns with subgrid. The `ol` is the trigger: its Maßlinie (`::before`) draws in 1.2 s, and each step appears as the line reaches it (`sibling-index()` × 180 ms). Then the step's drawing goes to work (§3 "Moving parts").
-- **Mobile:** a vertical line that follows the reader (scrubbed: a half line is a progress line); each step is its own trigger.
+- **Mobile:** a vertical line that follows the reader (scrubbed: a half line is a progress line; its tip stays at 70 % of the window height); each step is its own trigger.
 - **Fallback:** the full line, static.
 
 ### Faq
@@ -562,7 +564,7 @@ All inside NP (`prefers-reduced-motion: no-preference`).
 ```css
 /* Triggered: the item is its own trigger. */
 .reveal > * {
-  timeline-trigger: --reveal view() entry 20% exit 100%;
+  timeline-trigger: --reveal view() entry min(20%, 3.5rem) exit 100%;
   trigger-scope: --reveal;
   animation-name: fade-up;
   animation-duration: var(--dur-3);
@@ -572,12 +574,13 @@ All inside NP (`prefers-reduced-motion: no-preference`).
   animation-trigger: --reveal play-once;
 }
 ```
+- **Start:** a fifth of the card, but at most 3.5rem of it (a 28rem service card must not stay blank while a hand's breadth is in view). Sketches start at `entry 35%`, Maßlinien at `entry 100%` (they are hairlines) including their extension lines, counters at `entry 0%`.
 - **Where:** `.reveal` sits on grids of cards only (services, process steps, claims, Referenzen, project grids, testimonials, values), never on running text, headings or a whole section.
 - **Sketches inside a revealed card** wait for their card: `--sketch-delay` (`@property`, `<time>`, inherited, initial `0ms`) is set on the card to the card's own delay, and every draw-on and part animation adds it to its delay. It has to be registered: unregistered, `sibling-index()` would be evaluated on the path that uses it.
-- **Names:** triggers `--reveal`, `--sketch`, `--mass`, `--process`, `--stats`; view timelines `--sketch`, `--mass`, `--sp`, `--m1` … `--m8`. A trigger or timeline that repeats on the page is scoped with `trigger-scope` on the element that defines it.
+- **Names:** triggers `--reveal`, `--sketch`, `--mass`, `--process`, `--stats`; view timelines `--sketch`, `--mass`, `--sp`, `--stage`, `--m1` … `--m8`; registered properties `--n`, `--sketch-delay`, `--open`, `--rings-at`, `--rings-next`. Component triggers: `--ba-hint`, `--stars`, `--badge-stars`. A trigger or timeline that repeats on the page is scoped with `trigger-scope` on the element that defines it.
 - **Pending items** are paused on their first keyframe. A page that doesn't scroll still fires its triggers; content that was jumped over plays when it is scrolled to; print and reduced motion switch the animation off.
 - **Never pending:** the LCP image, and the first row of a grid that can hold it (the first three cards on `/referenzen/`).
-- **Referenzen filter:** a card that comes back from `display: none` would start pending inside the view transition. `referenzen-filter.ts` therefore removes `.reveal` from the list on the first `change`.
+- **Referenzen filter:** a card that comes back from `display: none` would start pending inside the view transition. `referenzen-filter.ts` therefore removes `.reveal` from the list on the first `change`, and a list that is already filtered (`?kategorie=…`, or without JS) takes no part in the reveal (CSS in `FilterBar.astro`).
 
 ### Catalogue
 "NP" = `@media (prefers-reduced-motion: no-preference)`.
@@ -599,7 +602,7 @@ All inside NP (`prefers-reduced-motion: no-preference`).
 | Sketch draw-on | Triggered, stroke by stroke (§3) | Triggered / scrubbed fallback | Finished drawing |
 | Service sketch at work | Hover/focus: red pass redraws + part transition (§3) | NP + `(hover: hover)` or focus | Finished drawing |
 | Process sketches, Montagebus | Triggered part keyframes after the draw (§3) | Triggered / scrubbed fallback | Finished drawing |
-| Straight-edge wipe (sketch → photo) | `view()`: `clip-path` + edge; pinned on Home (§3) | Scenes | Photo |
+| Straight-edge wipe (sketch → photo) | `view()`: counter-moving `translate` + edge; pinned on Home (§3) | Scenes | Photo |
 | Opening cabinet | `view()`: part `translate`; closes on CTA hover/focus (§3) | Scenes | Exploded drawing |
 | Counters | `@property` + trigger, 1.2 s | Triggered only | Static number |
 | Rating stars | Triggered, 70 ms apart | Triggered only | All stars |
@@ -607,7 +610,7 @@ All inside NP (`prefers-reduced-motion: no-preference`).
 | Process Maßlinie | Scale only (the draw reads as drawing; opacity would double it). Desktop: triggered; mobile: `view()` | Triggered / Scenes | Full line |
 | Jahresringe | Growth: `timeline-scope` + per-milestone view timelines (§8 Über uns) | Scenes + `@supports (timeline-scope: --a)` | All rings |
 | Before/after | Transition on buttons and keys; one-time hint | NP; hint: Triggered only | Instant |
-| Project card crop marks | Transition of `background-size` | NP + `(hover: hover)` or focus | Marks appear at once |
+| Project card crop marks | Transition of `opacity` + `scale` | `(hover: hover)` or focus; the scale: NP | Marks fade in |
 | Nav pencil underline, button lift | Transition of `scale` / `translate` + shadow | NP (+ `(hover: hover)`) | Instant / none |
 | Configurator tick | `clip-path` from left to right, `--dur-2`, when an option is checked | NP | Instant |
 | Popovers | `@starting-style` + `allow-discrete` | Fade: `@supports` only; drop-in `translate`: NP | Instant |
@@ -617,7 +620,7 @@ All inside NP (`prefers-reduced-motion: no-preference`).
 - No `opacity: 0` or other start state in base styles. **One exception:** closed popovers (`:not(:popover-open)`, which are `display: none` anyway) carry `opacity: 0` for the reduce-safe fade, gated by `@supports (transition-behavior: allow-discrete)`.
 - **Use longhands** for scroll-driven and triggered animations (`animation-name`, `-duration`, `-timing-function`, `-fill-mode`, then `animation-timeline` or `animation-trigger`). Astro's lightningcss folds a following `animation-timeline` into the `animation` shorthand, where it is reset-only, so browsers drop it (found in Phase 1). It also moves the shorthand behind `animation-trigger`, which the shorthand resets.
 - **A hover replay is appended** to the animation list (§3 "Draw-on"), never swapped in.
-- Allowed non-compositor exceptions: `stroke-dashoffset` (small SVGs), `clip-path` (hero frame, wipe, before/after, configurator tick), counters, details `block-size`, the header hairline `border-block-end-color`, the crop marks' `background-size`, and `inset-inline-start` of the two absolutely positioned dividers (wipe edge, before/after).
+- Allowed non-compositor exceptions: `stroke-dashoffset` (small SVGs), `clip-path` (hero frame; before/after on a click, a key press or its hint; the 36 px configurator tick), `inset-inline-start` of the before/after divider, counters, details `block-size`, the header hairline `border-block-end-color`.
 - **Under reduced motion** only colour/opacity fades ≤ `--dur-2` may run (popover fade, chip and in-page-nav colours); `tests/e2e/motion-reduced.spec.ts` enforces this on every page type.
 - **View-transition exits and entries:** a named element with no counterpart on the other page (`::view-transition-old/new(*.media|*.title):only-child`) uses the root's direction keyframes, so it leaves and arrives with its page instead of fading in place.
 
@@ -765,7 +768,7 @@ All inside NP (`prefers-reduced-motion: no-preference`).
   - PageHero with Ulf's portrait (sketch over photo).
   - 4 values with sketches; full-bleed team photo (needs consent).
   - Jahresringe: sticky rings on the left, an `<ol>` of `<time>` milestones on the right; on mobile, small rings above the list.
-    - **Growth (scene):** the tree grows with the reader. The rings of the years up to and including a milestone are one group and grow (from the inside out, one after the other) on the view timeline of that milestone; the milestone's own ring, the last of the group, turns red. Only the pith is there at the start.
+    - **Growth (scene):** the tree grows with the reader. The rings of the years up to and including a milestone are one group and grow (from the inside out, one after the other) on the view timeline of that milestone, as it crosses a line at 68 % of the window height; the milestone's own ring, the last of the group, turns red. Only the pith is there at the start. The years are nested in the SVG and each has two scales that cancel; taking one away puts the year on the ring before it (`src/lib/rings.ts`), so every scroll position shows whole rings.
     - Below 48rem the rings are not sticky and leave the screen before the list arrives, so there all rings grow on the figure's own timeline and are complete by `cover 45%`.
   - Stats, careers teaser, CTA.
 - **Karriere:**

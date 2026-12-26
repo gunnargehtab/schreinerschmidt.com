@@ -39,7 +39,8 @@ Alle Pfade stehen relativ zur Demo-Adresse: `https://gunnargehtab.github.io/schr
 - Die Überschrift „Ihr Schreinermeister für Holz nach Maß in Mannheim“ ersetzt den Slogan der Altseite („Ihr Experte für umweltbewusstes Holzhandwerk“). Der alte Slogan ist eine allgemeine Umweltaussage, die seit dem 27.09.2026 ohne Beleg wettbewerbsrechtlich riskant ist (UWG). Die neue Zeile nennt stattdessen, was belegt ist: Meisterbrief, Maßarbeit, Standort. Der alte Slogan bleibt hinterlegt und ist markiert, bis der Inhaber entscheidet.
 - Die Zahlen: Jahre als Meisterbetrieb (aus 2010 berechnet), „115 Google-Bewertungen“, „5,0 von 5 Sternen“ (Stand 30.09.2026).
 - „Was wir für Sie bauen“: sieben Bereiche, darunter Treppen als eigene Leistung.
-- „Vom Entwurf zum Werkstück“: die Skizze wird beim Scrollen zum Foto.
+- „Vom Entwurf zum Werkstück“: langsam weiterscrollen. Der Abschnitt bleibt kurz stehen, eine rote Kante zieht über die Zeichnung, und dahinter erscheint das Foto.
+- „In 3 Minuten zu Ihrem individuellen Angebot“: der gezeichnete Schrank öffnet sich beim Scrollen in seine Teile. Mit der Maus auf „Projekt konfigurieren“ zeigen: er fügt sich wieder zusammen.
 - „Holz mit Herkunft“: vier konkrete Aussagen (FSC/PEFC auf Wunsch, Auro-Kleber, geölte und gewachste Oberflächen, Aufarbeiten statt Ersetzen). Jede braucht einen Beleg, sonst streichen wir sie.
 - „Was Kunden sagen“: die drei Zitate stehen wörtlich wie auf der Altseite.
 
@@ -102,7 +103,7 @@ Alle Pfade stehen relativ zur Demo-Adresse: `https://gunnargehtab.github.io/schr
 - „Hallo, ich bin Ulf Schmidt“: Ihr Text von der Altseite, ohne das Wort „umweltbewusst“.
 - Porträt und Teamfoto tragen den Vermerk „Einwilligung ausstehend“.
 - Die vier Werte („Zuhören zuerst“, „Zeichnen, bevor wir sägen“, …) sind unser Vorschlag.
-- Die Zeitleiste (Jahresringe) von 2010 bis heute. Die Jahreszahlen stammen aus den Aufnahmedaten der Fotos.
+- Die Zeitleiste (Jahresringe) von 2010 bis heute. Beim Scrollen wächst der Stamm mit jedem Jahr, die Meilensteine werden rot. Die Jahreszahlen stammen aus den Aufnahmedaten der Fotos.
 
 **Fragen:**
 - ☐ Porträt `ulf_schmidt.jpg`: dürfen wir es verwenden? Wer hat es gemacht? *(Publishing and rights)*
