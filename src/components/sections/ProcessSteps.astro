@@ -1,7 +1,9 @@
 ---
 // "Ablauf" in five steps (docs/design-system.md §5 ProcessSteps). Desktop: five columns on a
-// subgrid with a Maßlinie (ol::before) above that draws on the view timeline. Mobile: a vertical
-// line. Without scroll-driven animations the full line and all steps are simply there.
+// subgrid under a Maßlinie (ol::before); where `animation-trigger` exists the list is the trigger,
+// the line draws once in 1.2 s and each step appears as the line reaches it. Mobile: a vertical line
+// that follows the reader on a view timeline (a half line is a progress line); each step is its own
+// trigger (motion.css `.reveal`). Everywhere else the full line and all steps are simply there.
 import Sketch from '../ui/Sketch.astro';
 import ReviewMark from '../ui/ReviewMark.astro';
 import { isSketchName } from '../../lib/sketch';
@@ -59,7 +61,8 @@ const Heading = `h${level}` as 'h3' | 'h4';
     }
 
     .process__list {
-      --cols: 5;
+      /* One column for the reveal stagger (motion.css); the desktop steps follow the line instead. */
+      --cols: 1;
       --_line: var(--accent);
       position: relative;
       display: grid;
@@ -182,26 +185,6 @@ const Heading = `h${level}` as 'h3' | 'h4';
       }
     }
 
-    /* Draw-on and stagger: only where view timelines exist and motion is welcome. */
-    @media (prefers-reduced-motion: no-preference) {
-      @supports (animation-timeline: view()) {
-        .process__list::before {
-          animation-name: mass-draw-v;
-          animation-timing-function: linear;
-          animation-fill-mode: both;
-          animation-timeline: view();
-          animation-range: entry 10% cover 60%;
-        }
-
-        @container process (inline-size >= 56rem) {
-          .process__list::before {
-            animation-name: mass-draw;
-            animation-range: entry 0% cover 35%;
-          }
-        }
-      }
-    }
-
     @media (forced-colors: active) {
       .process__list::before {
         background-color: CanvasText;
@@ -209,6 +192,65 @@ const Heading = `h${level}` as 'h3' | 'h4';
 
       .process__no {
         border-color: CanvasText;
+      }
+    }
+  }
+
+  /*
+   * Motion (§5 ProcessSteps, §6 catalogue "Process Maßlinie"). In `@layer motion`, so the desktop
+   * steps can take over from the generic `.reveal > *` rule. Scale only: the draw reads as drawing,
+   * an opacity fade would double it. Keyframes `mass-draw` / `mass-draw-v` come from motion.css.
+   */
+  @layer motion {
+    @media (prefers-reduced-motion: no-preference) {
+      /*
+       * Mobile, a scene: the vertical line is a progress line. The view timeline is inset to one
+       * row at 70 % of the window height, so the tip of the line stays on that row while the list
+       * scrolls through. (Every page has far more than the remaining 30 % of a window below the
+       * list, so the line always completes.)
+       */
+      @supports (animation-timeline: view()) {
+        .process__list::before {
+          animation-name: mass-draw-v;
+          animation-timing-function: linear;
+          animation-fill-mode: both;
+          animation-timeline: view(block 70% 30%);
+        }
+
+        /* Desktop: a horizontal line that stopped halfway would be a half-drawn line. Static. */
+        @container process (inline-size >= 56rem) {
+          .process__list::before {
+            animation-name: none;
+            animation-timeline: auto;
+          }
+        }
+      }
+
+      /*
+       * Desktop, triggered: the list is the trigger. The line draws in 1.2 s at pencil pace and
+       * step n appears at n × 180 ms, which is when the line reaches its column. `--sketch-delay`
+       * makes the step's drawing wait for its step.
+       */
+      @supports (animation-trigger: --t play-once) {
+        @container process (inline-size >= 56rem) {
+          .process__list {
+            timeline-trigger: --process view() entry min(20%, 3.5rem) exit 100%;
+            trigger-scope: --process;
+          }
+
+          .process__list::before {
+            animation-name: mass-draw;
+            animation-duration: 1.2s;
+            animation-timing-function: var(--ease-pencil);
+            animation-fill-mode: both;
+            animation-trigger: --process play-once;
+          }
+
+          .process__list > .process__step {
+            --sketch-delay: calc(sibling-index() * 180ms);
+            animation-trigger: --process play-once;
+          }
+        }
       }
     }
   }

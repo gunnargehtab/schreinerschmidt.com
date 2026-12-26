@@ -16,7 +16,10 @@ interface Props {
   items: readonly { categories: readonly string[] }[];
   /** Legend of the radio group. */
   legend?: string;
-  /** Scroll-driven reveal stagger (motion.css `.reveal`). Off by default: basics.nojs.spec flags below-fold items. */
+  /**
+   * Reveal the cards as they come into view (motion.css `.reveal`). The first row is never pending,
+   * and `referenzen-filter.ts` drops the class on the first filter change.
+   */
   reveal?: boolean;
 }
 
@@ -135,6 +138,19 @@ const chips = [{ value: 'alle', label: 'Alle' }, ...FILTER_CHIPS.filter((c) => c
     /* The grid itself is global (styles/components/gallery.css); the list gets a wider gap. */
     .gallery {
       --gallery-gap: var(--space-s);
+    }
+  }
+
+  /*
+   * Never pending (§6 "Engine tiers"): the first row holds the LCP image (on phones the first card
+   * is it), so its three cards take no part in the reveal. Neither does a filtered list: with a
+   * category checked (from `?kategorie=` or without JS) any card can be the first one, and a card
+   * that comes back from `display: none` would restart its reveal.
+   */
+  @layer motion {
+    .gallery.reveal > :global(:nth-child(-n + 3)),
+    .refs:has(input:not([value='alle']):checked) .gallery.reveal > :global(*) {
+      animation-name: none;
     }
   }
 </style>

@@ -1,9 +1,12 @@
 ---
 // StatCounter (docs/design-system.md §5 StatCounter, §8 Home 3): years since the Meisterbrief
-// (computed at build), the Google review count and the „5,0“ average. Integer values count up on
-// a view timeline (motion.css: `@property --n` + `counter()`); the real number stays in the markup
-// as `.stat__num`, so Firefox, reduced motion and no-JS show the finished figures. „5,0“ is static,
-// because CSS counters are integers only. The only inline style is the `--to` / `--digits` pair.
+// (computed at build), the Google review count and the „5,0“ average. Where `animation-trigger`
+// exists, integer values count up once in 1.2 s when the row comes into view and stop on the real
+// number (motion.css: `@property --n` + `counter()`, trigger `--stats` on `.stats__list`). The real
+// number stays in the markup as `.stat__num`, so every other engine, reduced motion and print show
+// the finished figures; there is no scrubbed version, a counter must never rest on a wrong figure.
+// „5,0“ is static, because CSS counters are integers only. The only inline style is the `--to` /
+// `--digits` pair.
 import { getEntry } from 'astro:content';
 import { formatNumber } from '../../lib/format';
 
@@ -84,8 +87,8 @@ const digits = (n: number): number => String(n).length;
     }
 
     /*
-     * `--n` (motion.css @property) defaults to the final figure, so the counter also shows the
-     * finished number when its view timeline is inactive (a page that does not scroll).
+     * `--n` (motion.css @property) defaults to the final figure: whatever happens to the count-up
+     * animation, the counter can only fall back to the real number.
      */
     .stat__value {
       --n: var(--to, 0);

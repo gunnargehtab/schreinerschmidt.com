@@ -1,8 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Reduced motion is respected everywhere (docs/design-system.md §6 principle 5; docs/plan.md §9,
+// Reduced motion is respected everywhere (docs/design-system.md §6 principle 6; docs/plan.md §9,
 // Phase 5 definition of done), and Firefox, without scroll-driven animations or cross-document view
 // transitions, shows every page in its finished state (§9 "Firefox is the finished-state reference").
+// Content motion is scroll-triggered where `animation-trigger` exists (§6 "Engine tiers"): a pending
+// item is a PAUSED time-based animation on its first keyframe, so "nothing is left pending" is checked
+// next to "nothing is running". tests/e2e/motion-tiers.spec.ts covers the resting positions in between.
 // Navigate relative to baseURL; the base path contains a dot. The configurator entry is checked
 // read-only, like every other page type.
 
@@ -41,20 +44,22 @@ interface RunningAnimation {
 }
 
 /**
- * Time-based animations and transitions that are running right now, last longer than one frame and
- * are not an allowed fade. Scroll-driven animations (scroll/view timelines) are left out here because
- * they are "running" by definition; under reduced motion none exist at all, which `finishedState`
- * asserts through the computed `animation-name`.
+ * Time-based animations and transitions in the given play state that last longer than one frame and
+ * are not an allowed fade. `running`: playing right now. `paused`: a triggered animation that is
+ * still waiting for its trigger and holds its first keyframe (nothing else on the site pauses an
+ * animation). Scroll-driven animations (scroll/view timelines) are left out here because they are
+ * "running" by definition; under reduced motion none exist at all, which `finishedState` asserts
+ * through the computed `animation-name`.
  */
-const runningAnimations = (page: Page): Promise<RunningAnimation[]> =>
+const animationsIn = (page: Page, state: 'running' | 'paused'): Promise<RunningAnimation[]> =>
   page.evaluate(
-    ([min, fadeMs, fade]) => {
+    ([min, fadeMs, fade, state]) => {
       const label = (t: Element | null | undefined, pseudo?: string | null) =>
         t ? `${t.tagName.toLowerCase()}${t.id ? `#${t.id}` : ''}.${[...t.classList].join('.')}${pseudo ?? ''}` : '?';
       const isFade = new RegExp(fade);
       return document
         .getAnimations()
-        .filter((a) => a.playState === 'running' && a.timeline instanceof DocumentTimeline)
+        .filter((a) => a.playState === state && a.timeline instanceof DocumentTimeline)
         .map((a) => {
           const effect = a.effect as KeyframeEffect | null;
           const timing = effect?.getComputedTiming();
@@ -66,20 +71,29 @@ const runningAnimations = (page: Page): Promise<RunningAnimation[]> =>
         .filter((a) => !(a.duration <= min))
         .filter((a) => !(isFade.test(a.name) && a.duration <= fadeMs + 1));
     },
-    [ONE_FRAME_MS, FADE_MS, FADE_PROPERTIES.source] as const,
+    [ONE_FRAME_MS, FADE_MS, FADE_PROPERTIES.source, state] as const,
   );
+const runningAnimations = (page: Page) => animationsIn(page, 'running');
+/** Triggered animations whose trigger has not fired: content that is still hidden on its first keyframe. */
+const pendingAnimations = (page: Page) => animationsIn(page, 'paused');
 
-/** Scrolls through the whole page in viewport steps (instant, whatever `scroll-behavior` says) and back up. */
+/**
+ * Scrolls through the whole page in viewport steps (instant, whatever `scroll-behavior` says) and
+ * rests two frames at every step, the last one included. A scroll-triggered animation needs a frame
+ * in which its trigger is seen in range; jumping on within the same frame is a jump over the content,
+ * which by design stays pending until it is scrolled to (§6 "Engine tiers").
+ */
 async function scrollThrough(page: Page) {
   await page.evaluate(async () => {
     const step = window.innerHeight * 0.8;
     const bottom = () => document.documentElement.scrollHeight - window.innerHeight;
+    const rest = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(undefined))));
     for (let y = 0; y < bottom(); y += step) {
       window.scrollTo({ top: y, behavior: 'instant' });
-      await new Promise((r) => requestAnimationFrame(() => r(undefined)));
+      await rest();
     }
     window.scrollTo({ top: bottom(), behavior: 'instant' });
-    await new Promise((r) => requestAnimationFrame(() => r(undefined)));
+    await rest();
   });
 }
 
@@ -91,25 +105,29 @@ interface Finished {
 /**
  * - `reduce`: prefers-reduced-motion. No animation may be attached at all, and the counters' real
  *   figure is the visible text.
- * - `static`: an engine without scroll-driven animations (Firefox). Nothing scroll-bound may be
- *   attached; the time-based once-only draws (hero annotations, 404 shelf: `draw`, `mass-draw`) may,
- *   because they run everywhere and end in the finished state.
+ * - `static`: an engine without scroll-driven animations (Firefox). Nothing scroll-bound or
+ *   triggered may be attached; the time-based draws at load (headline Maßlinie, 404 shelf,
+ *   configurator lead: `draw`, `mass-draw`) may, because they run everywhere and end in the
+ *   finished state.
  * - `scrolled`: a full engine after a complete scroll. Only the finished values count.
  */
 type Mode = 'reduce' | 'static' | 'scrolled';
 const TIME_BASED = ['draw', 'mass-draw', 'mass-draw-v'];
+/** Selectors whose time-based draw is bound to the scroll position (`data-draw="scroll"`): never in `static`. */
+const SCROLL_DRAWN = '[data-draw~="scroll"]';
 
 /**
  * Every rendered element with a motion catalogue entry (§6) in its finished state: reveals opaque
- * and in place, sketches fully drawn, Maßlinien at full length, counters showing their final figure,
- * the hero framed and the header rule visible, the sketch→photo photo settled, the Jahresringe
- * milestones in the accent colour, popovers not displaced. Elements without a box (`display: none`,
- * e.g. the hero's vertical annotation on phones) are skipped: Chromium reports their animations at
- * the start value, and nobody can see them.
+ * and in place, sketches fully drawn, Maßlinien (lines, extension lines, the headline's) at full
+ * length, counters showing their final figure, the hero framed and the header rule visible, the
+ * sketch→photo pencil layer gone and its photo settled, the parts of the drawings in their place, all
+ * tree rings there with the milestones in the accent colour, stars shown, popovers not displaced. Elements without a box (`display: none`, e.g. the hero's vertical
+ * annotation on phones) are skipped: Chromium reports their animations at the start value, and
+ * nobody can see them.
  */
 const finishedState = (page: Page, mode: Mode): Promise<Finished> =>
   page.evaluate(
-    ([mode, timeBased]) => {
+    ([mode, timeBased, scrollDrawn]) => {
       const problems: string[] = [];
       const counts: Record<string, number> = {};
       const all = (sel: string) => {
@@ -125,29 +143,48 @@ const finishedState = (page: Page, mode: Mode): Promise<Finished> =>
         }
       };
       const unit = (v: string) => v === 'none' || v === '1' || v === '1 1' || v === '0px';
-      /** An attached animation that the mode forbids. */
-      const noAnim = (s: CSSStyleDeclaration) => {
+      /** An attached animation that the mode forbids. `scrollBound`: no time-based exception in `static`. */
+      const noAnim = (s: CSSStyleDeclaration, scrollBound = false) => {
         const names = s.animationName === 'none' ? [] : s.animationName.split(', ');
-        const bad = names.filter((n) => mode === 'reduce' || (mode === 'static' && !timeBased.includes(n)));
+        const bad = names.filter(
+          (n) => mode === 'reduce' || (mode === 'static' && (scrollBound || !timeBased.includes(n))),
+        );
         return bad.length > 0 ? `animation ${bad.join(', ')}` : null;
       };
+      /** `clip-path` that hides nothing. */
+      const unclipped = (v: string) => v === 'none' || /^inset\((?:0(?:px|%)?\s*)+\)$/.test(v);
 
       check('.reveal > *', (s) =>
-        s.opacity !== '1' ? `opacity ${s.opacity}` : !unit(s.translate) ? `translate ${s.translate}` : noAnim(s),
+        s.opacity !== '1' ? `opacity ${s.opacity}` : !unit(s.translate) ? `translate ${s.translate}` : noAnim(s, true),
       );
-      check('svg.sketch path', (s) =>
+      check('svg.sketch path', (s, el) =>
         Number.parseFloat(s.strokeDashoffset) !== 0
           ? `dashoffset ${s.strokeDashoffset}`
           : mode === 'reduce' && s.strokeDasharray !== 'none'
             ? `dasharray ${s.strokeDasharray}`
-            : noAnim(s),
+            : noAnim(s, el.closest(scrollDrawn) !== null),
       );
-      check('.mass__line', (s) => (!unit(s.scale) ? `scale ${s.scale}` : noAnim(s)));
-      check('.process__list', (s) => (!unit(s.scale) ? `scale ${s.scale}` : noAnim(s)), '::before');
+      check('.mass__line', (s, el) =>
+        !unit(s.scale) ? `scale ${s.scale}` : noAnim(s, el.closest(scrollDrawn) !== null),
+      );
+      // The extension lines at both ends are drawn with their line.
+      for (const pseudo of ['::before', '::after']) {
+        check('.mass', (s, el) => (!unit(s.scale) ? `scale ${s.scale}` : noAnim(s, el.matches(scrollDrawn))), pseudo);
+      }
+      // The headline Maßlinie (Home): drawn at load in every engine, never clipped at rest.
+      check(
+        '.hero__title em',
+        (s) => (!unclipped(s.clipPath) ? `clip-path ${s.clipPath}` : !unit(s.scale) ? `scale ${s.scale}` : noAnim(s)),
+        '::before',
+      );
+      check('.hero__title em', (s) =>
+        s.opacity !== '1' ? `opacity ${s.opacity}` : !unit(s.translate) ? `translate ${s.translate}` : noAnim(s, true),
+      );
+      check('.process__list', (s) => (!unit(s.scale) ? `scale ${s.scale}` : noAnim(s, true)), '::before');
       check('.stat__value:not(.stat__value--static)', (s, el) => {
         const to = s.getPropertyValue('--to').trim();
         const n = s.getPropertyValue('--n').trim();
-        const anim = noAnim(s);
+        const anim = noAnim(s, true);
         if (anim) return anim;
         if (n !== to) return `--n ${n} (final ${to})`;
         const num = el.querySelector('.stat__num');
@@ -159,18 +196,33 @@ const finishedState = (page: Page, mode: Mode): Promise<Finished> =>
       // Condensed (.85) is the finished state once scrolled; without the scroll timeline it stays at 1.
       check('.site-header .wordmark', (s) => (mode !== 'scrolled' && !unit(s.scale) ? `scale ${s.scale}` : noAnim(s)));
       check('.site-header', (s) => (s.borderBlockEndColor === 'rgba(0, 0, 0, 0)' ? 'rule transparent' : noAnim(s)));
-      // The wipe: at its end the clipping wrapper with the pencil layer has left the photo.
+      // Sketch → photo: the photo is the finished state. Without the scene the clipping wrapper with the
+      // pencil layer is not rendered at all (`all()` only returns rendered elements); after it, the
+      // wrapper has moved out of the figure.
       check('.sketch-photo__cut', (s) =>
-        s.translate !== '100%' ? `pencil layer not cut away (translate ${s.translate})` : null,
+        mode !== 'scrolled'
+          ? 'pencil layer rendered'
+          : /^100%( 0px)?$/.test(s.translate)
+            ? null
+            : `pencil layer not cut away (translate ${s.translate})`,
       );
-      check('.sketch-photo__img', (s) => (!unit(s.scale) ? `scale ${s.scale}` : noAnim(s)));
+      check('.sketch-photo__img', (s) =>
+        s.opacity !== '1' ? `opacity ${s.opacity}` : !unit(s.scale) ? `scale ${s.scale}` : noAnim(s),
+      );
       check('.rings__ring--mark', (s) => noAnim(s));
+      // Every year of the tree is there (motion hides a year until its turn).
+      check('.rings [data-year]', (s) => (s.visibility !== 'visible' ? 'ring hidden' : noAnim(s)));
+      check('.rating-badge__stars path, .testimonials__star', (s) =>
+        s.opacity !== '1' ? `opacity ${s.opacity}` : !unit(s.scale) ? `scale ${s.scale}` : noAnim(s, true),
+      );
+      // Before/after: the one-time hint exists in the triggered tier only.
+      check('.ba__before, .ba__divider', (s) => noAnim(s, true));
       check('.nav-sheet, .nav__panel, .theme-toggle__panel', (s) =>
         !unit(s.translate) ? `translate ${s.translate}` : null,
       );
       return { problems, counts };
     },
-    [mode, TIME_BASED] as const,
+    [mode, TIME_BASED, SCROLL_DRAWN] as const,
   );
 
 /** Records, on every document, whether `pagereveal` came with a cross-document view transition. */
@@ -216,11 +268,13 @@ test.describe('reduced motion @cross-engine', () => {
       const atLoad = await finishedState(page, 'reduce');
       expect(atLoad.problems, 'finished state at load').toEqual([]);
       expect(await runningAnimations(page), 'running animations at load').toEqual([]);
+      expect(await pendingAnimations(page), 'pending (triggered) animations at load').toEqual([]);
 
       await scrollThrough(page);
       const afterScroll = await finishedState(page, 'reduce');
       expect(afterScroll.problems, 'finished state after a full scroll').toEqual([]);
       expect(await runningAnimations(page), 'running animations after a full scroll').toEqual([]);
+      expect(await pendingAnimations(page), 'pending (triggered) animations after a full scroll').toEqual([]);
     });
   }
 
@@ -231,18 +285,24 @@ test.describe('reduced motion @cross-engine', () => {
       '.reveal > *',
       'svg.sketch path',
       '.mass__line',
+      '.mass',
+      '.hero__title em',
       '.stat__value:not(.stat__value--static)',
       '.hero__media',
       '.process__list',
       '.site-header .wordmark',
       '.site-header',
-      // Not .sketch-photo__sketch: its finished state is hidden, so checkVisibility() never counts it.
+      // Not .sketch-photo__cut: its finished state is hidden, so checkVisibility() never counts it.
       '.sketch-photo__img',
+      '.rating-badge__stars path, .testimonials__star',
+      '.ba__before, .ba__divider',
     ]) {
       expect(counts[sel], sel).toBeGreaterThan(0);
     }
     await page.goto('ueber-uns/');
-    expect((await finishedState(page, 'reduce')).counts['.rings__ring--mark']).toBeGreaterThan(0);
+    const rings = (await finishedState(page, 'reduce')).counts;
+    expect(rings['.rings__ring--mark']).toBeGreaterThan(0);
+    expect(rings['.rings [data-year]']).toBeGreaterThan(10);
   });
 
   test('navigating between pages starts no view transition', async ({ page }) => {
@@ -308,17 +368,20 @@ test.describe('finished state without scroll-driven animations @cross-engine', (
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
       await page.evaluate(() => document.fonts.ready);
       const scrollDriven = await page.evaluate(() => CSS.supports('animation-timeline: view()'));
-      // Time-based draw-ons (hero annotations, the 404 shelf) run everywhere and take about 2 s.
+      // Time-based draw-ons (the headline Maßlinie, the 404 shelf, whatever is triggered in the first
+      // viewport) take about 2.5 s at most.
       await expect.poll(() => runningAnimations(page), { timeout: 8000 }).toEqual([]);
       if (!scrollDriven) {
-        // Firefox: nothing hides, nothing waits for a scroll.
+        // Firefox: nothing hides, nothing waits for a scroll or a trigger.
         expect((await finishedState(page, 'static')).problems, 'finished state at load').toEqual([]);
+        expect(await pendingAnimations(page), 'pending (triggered) animations at load').toEqual([]);
       }
       await scrollThrough(page);
       await expect.poll(() => runningAnimations(page), { timeout: 8000 }).toEqual([]);
-      // In every engine, a full scroll leaves nothing half drawn or half faded.
+      // In every engine, a full scroll leaves nothing half drawn, half faded or still waiting.
       const mode = scrollDriven ? 'scrolled' : 'static';
       expect((await finishedState(page, mode)).problems, 'finished state after a full scroll').toEqual([]);
+      expect(await pendingAnimations(page), 'pending (triggered) animations after a full scroll').toEqual([]);
     });
   }
 });

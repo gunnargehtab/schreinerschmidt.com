@@ -1,9 +1,11 @@
 /*
  * Motion (docs/design-system.md §3 "Draw-on", §6).
  * Rules: base CSS renders the finished state; hidden start states live only inside @keyframes,
- * gated by prefers-reduced-motion: no-preference and @supports. `animation-timeline` is written
- * after the `animation` shorthand. Firefox (no scroll-driven animations, no cross-document view
+ * gated by prefers-reduced-motion: no-preference and @supports. Content (cards, drawings,
+ * Maßlinien, counters) is scroll-TRIGGERED where `animation-trigger` exists and plays once; pictures
+ * (hero frame, header) are scrubbed. Firefox (no scroll-driven animations, no cross-document view
  * transitions) gets the finished state and instant navigation.
+ * Motion that belongs to one component lives with it, in `@layer motion` of its own stylesheet.
  */
 
 /* @view-transition stays unlayered. */
@@ -18,6 +20,17 @@
   syntax: '<integer>';
   inherits: false;
   initial-value: 0;
+}
+
+/*
+ * The delay of a revealed card, handed down to the drawing inside it (§6 "Engine tiers"): every
+ * draw-on and part animation adds it to its own delay. Registered, so `sibling-index()` in the value
+ * is resolved on the card that sets it; unregistered it would be resolved on each path that reads it.
+ */
+@property --sketch-delay {
+  syntax: '<time>';
+  inherits: true;
+  initial-value: 0ms;
 }
 
 @layer motion {
@@ -195,15 +208,180 @@
   }
 
   /*
-   * Scroll-driven rules use the animation LONGHANDS on purpose. The CSS minifier (lightningcss,
-   * no browser targets in the Astro build) folds a following `animation-timeline` into the
-   * `animation` shorthand, where it is a reset-only sub-property; browsers then drop the whole
-   * declaration and the effect silently never runs. Longhands are left alone.
+   * Content motion (§0.9 "scrub pictures, trigger content", §6 "Engine tiers"). Three gates, all
+   * inside prefers-reduced-motion: no-preference:
+   *   Triggered  @supports (animation-trigger: --t play-once)       Chrome, Edge 146+
+   *     time-based, plays once when the item comes into view and always finishes.
+   *   Scrubbed   @supports (animation-timeline: view()) and (not (animation-trigger: …))   Safari 26+
+   *     the same keyframes on a short range that ends low in the viewport.
+   *   Scenes     @supports (animation-timeline: view() | scroll())  Chrome, Edge, Safari 26+
+   *     scrubbed pictures (hero frame, header); the other scenes live with their components.
+   * Firefox matches none of them and renders the finished state.
+   *
+   * LONGHANDS only. The CSS minifier (lightningcss, no browser targets in the Astro build) folds a
+   * following `animation-timeline` into the `animation` shorthand, where it is a reset-only
+   * sub-property, and moves the shorthand behind `animation-trigger`, which it resets; either way
+   * the effect silently never runs. Longhands are left alone.
+   *
+   * A pending triggered animation is paused on its first keyframe. A page that does not scroll still
+   * fires its triggers; content that was jumped over plays when it is scrolled to.
    */
-
-  /* Sketch draw-on: paths carry pathLength="1"; the dash hides nothing until the keyframe runs. */
   @media (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: view()) {
+    @supports (animation-trigger: --t play-once) {
+      /*
+       * Section reveals: each card is its own trigger. `--sketch-delay` (registered above, so
+       * `sibling-index()` is resolved here on the card and not on the path that reads it) hands the
+       * card's place in the stagger down to the drawing inside it.
+       * The trigger is a fifth of the card, but never more than 3.5rem: a tall card (a service card
+       * on desktop is 28rem) must not stay blank while a hand's breadth of it is already in view.
+       */
+      .reveal > * {
+        --sketch-delay: calc(mod(sibling-index() - 1, var(--cols, 3)) * 70ms);
+        timeline-trigger: --reveal view() entry min(20%, 3.5rem) exit 100%;
+        trigger-scope: --reveal;
+        animation-name: fade-up;
+        animation-duration: var(--dur-3);
+        animation-timing-function: var(--ease-out);
+        animation-delay: var(--sketch-delay);
+        animation-fill-mode: both;
+        animation-trigger: --reveal play-once;
+      }
+
+      /*
+       * Sketch draw-on (§3): the svg is the trigger. The passes follow each other (construction,
+       * outlines at 250 ms, hatching at 900 ms, the red accent at 1200 ms) and inside a pass the
+       * strokes follow each other by 25 ms, so the drawing is drawn, not faded in. The stagger stops
+       * at the 17th stroke: 1200 + 16 × 25 + 900 ms keeps the whole drawing within 2.5 s.
+       * Paths carry pathLength="1"; the dash hides nothing until the keyframe runs.
+       */
+      .sketch[data-draw~='scroll'] {
+        timeline-trigger: --sketch view() entry 35% exit 100%;
+        trigger-scope: --sketch;
+      }
+
+      .sketch[data-draw~='scroll'] path {
+        stroke-dasharray: 1 1.1;
+        animation-name: draw;
+        animation-duration: var(--dur-3);
+        animation-timing-function: var(--ease-pencil);
+        animation-delay: calc(var(--sketch-delay) + var(--_pass, 0ms) + min(sibling-index() - 1, 16) * 25ms);
+        animation-fill-mode: both;
+        animation-trigger: --sketch play-once;
+      }
+
+      .sketch[data-draw~='scroll'] [data-pass='2'] {
+        --_pass: 250ms;
+      }
+
+      .sketch[data-draw~='scroll'] [data-pass='3'] {
+        --_pass: 900ms;
+      }
+
+      .sketch[data-draw~='scroll'] [data-pass='4'] {
+        --_pass: 1200ms;
+      }
+
+      .sketch[data-draw~='scroll'] [data-pass='4'] path {
+        animation-duration: var(--dur-4);
+      }
+
+      /*
+       * Maßlinie: drawn once it is fully in view (the line is a hairline; a trigger at its first
+       * pixel would draw it along the bottom edge of the window). The whole dimension is drawn in
+       * reading order: first extension line, first half, second half, last extension line. Until
+       * then only the label is there, not a pair of stray end marks.
+       */
+      .mass[data-draw~='scroll'] {
+        timeline-trigger: --mass view() entry 100% exit 100%;
+        trigger-scope: --mass;
+      }
+
+      .mass[data-draw~='scroll']::before,
+      .mass[data-draw~='scroll']::after {
+        animation-name: mass-draw-v;
+        animation-duration: var(--dur-2);
+        animation-timing-function: var(--ease-out);
+        animation-delay: var(--sketch-delay);
+        animation-fill-mode: both;
+        animation-trigger: --mass play-once;
+      }
+
+      .mass[data-draw~='scroll']::after {
+        animation-delay: calc(var(--sketch-delay) + var(--dur-4) * 1.5 - var(--dur-2));
+      }
+
+      .mass[data-draw~='scroll'][data-orientation='v']::before,
+      .mass[data-draw~='scroll'][data-orientation='v']::after {
+        animation-name: mass-draw;
+      }
+
+      .mass[data-draw~='scroll'] .mass__line {
+        animation-name: mass-draw;
+        animation-duration: var(--dur-4);
+        animation-timing-function: var(--ease-pencil);
+        animation-delay: var(--sketch-delay);
+        animation-fill-mode: both;
+        animation-trigger: --mass play-once;
+      }
+
+      .mass[data-draw~='scroll'] .mass__line:last-child {
+        animation-delay: calc(var(--sketch-delay) + var(--dur-4) / 2);
+      }
+
+      .mass[data-draw~='scroll'][data-orientation='v'] .mass__line {
+        animation-name: mass-draw-v;
+      }
+
+      /*
+       * Counters (§5 StatCounter), this tier only: `--n` counts up once in 1.2 s and is shown through
+       * a CSS counter in ::after; the real number stays in the DOM (visually hidden, still read out).
+       * The row triggers at its first pixel, so no figure is ever visible before it counts. Outside
+       * this gate nothing happens and `.stat__num` is simply the visible figure: a scrubbed counter
+       * would rest on a wrong number.
+       */
+      .stats__list {
+        timeline-trigger: --stats view() entry 0% exit 100%;
+        trigger-scope: --stats;
+      }
+
+      .stats__list .stat__value:not(.stat__value--static) {
+        counter-reset: n var(--n);
+        animation-name: count-up;
+        animation-duration: 1.2s;
+        animation-timing-function: var(--ease-out);
+        animation-fill-mode: both;
+        animation-trigger: --stats play-once;
+      }
+
+      .stats__list .stat__value:not(.stat__value--static)::after {
+        content: counter(n);
+        content: counter(n) / '';
+      }
+
+      .stats__list .stat__value:not(.stat__value--static) .stat__num {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+    }
+
+    /*
+     * Scrubbed fallback (Safari 26+): reveals are solid once the card's top edge has climbed 14 % of
+     * its way through the window, i.e. where text is read. No stagger, no counters.
+     */
+    @supports (animation-timeline: view()) and (not (animation-trigger: --t play-once)) {
+      .reveal > * {
+        animation-name: fade-up;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: view();
+        animation-range: entry 0% cover 14%;
+      }
+
+      /* The passes run on the view timeline of the svg and are finished by cover 35%. */
       .sketch[data-draw~='scroll'] {
         view-timeline: --sketch block;
       }
@@ -214,23 +392,43 @@
         animation-timing-function: linear;
         animation-fill-mode: both;
         animation-timeline: --sketch;
-        animation-range: entry 0% cover 30%;
+        animation-range: entry 0% cover 20%;
       }
 
       .sketch[data-draw~='scroll'] [data-pass='2'] path {
-        animation-range: entry 15% cover 38%;
+        animation-range: cover 8% cover 26%;
       }
 
       .sketch[data-draw~='scroll'] [data-pass='3'] path {
-        animation-range: entry 30% cover 45%;
+        animation-range: cover 18% cover 31%;
       }
 
       .sketch[data-draw~='scroll'] [data-pass='4'] path {
-        animation-range: cover 35% cover 50%;
+        animation-range: cover 26% cover 35%;
+      }
+
+      .mass[data-draw~='scroll'] {
+        view-timeline: --mass block;
+      }
+
+      .mass[data-draw~='scroll'] .mass__line {
+        animation-name: mass-draw;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: --mass;
+        animation-range: entry 0% cover 14%;
+      }
+
+      .mass[data-draw~='scroll'] .mass__line:last-child {
+        animation-range: cover 7% cover 21%;
+      }
+
+      .mass[data-draw~='scroll'][data-orientation='v'] .mass__line {
+        animation-name: mass-draw-v;
       }
     }
 
-    /* Time-based draw, once, at pencil pace (hero annotations, 404 shelf). */
+    /* Time-based draw at load, once, at pencil pace, in every engine (404 shelf, configurator lead). */
     .sketch[data-draw~='load'] path {
       stroke-dasharray: 1 1.1;
       animation: draw var(--dur-4) var(--ease-pencil) both;
@@ -248,11 +446,25 @@
       animation-delay: var(--dur-4);
     }
 
-    @media (hover: hover) {
-      .service-card:hover .sketch [data-pass='4'] path {
-        stroke-dasharray: 1 1.1;
-        animation: draw var(--dur-4) var(--ease-pencil) both;
+    @supports (scale: 1 1) {
+      .mass[data-draw~='load'] .mass__line {
+        animation: mass-draw var(--dur-4) var(--ease-pencil) both;
       }
+
+      .mass[data-draw~='load'] .mass__line:last-child {
+        animation-delay: calc(var(--dur-4) / 2);
+      }
+
+      .mass[data-draw~='load'][data-orientation='v'] .mass__line {
+        animation-name: mass-draw-v;
+      }
+    }
+  }
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      translate: 0 1rem;
     }
   }
 
@@ -266,8 +478,31 @@
     }
   }
 
+  /* Maßlinie draw-on: the line scales from 0 to 1 (scale only; an opacity fade would double it). */
+  @keyframes mass-draw {
+    from {
+      scale: 0 1;
+    }
+  }
+
+  @keyframes mass-draw-v {
+    from {
+      scale: 1 0;
+    }
+  }
+
+  @keyframes count-up {
+    from {
+      --n: 0;
+    }
+
+    to {
+      --n: var(--to);
+    }
+  }
+
   /*
-   * Scroll-driven: hero inset → full-bleed, header condense, counters, section reveals, Jahresringe.
+   * Scenes (scrubbed pictures): hero inset → full-bleed and the header condense.
    * Base CSS = the framed hero (the finished state for Firefox and reduced motion). The clip-path
    * only ever hides the margins outside the content column, never the image (§0.4). The inset
    * resolves against the full-bleed figure, so it lands exactly on the content column edges.
@@ -308,46 +543,6 @@
         animation-range: 0 6rem;
       }
     }
-
-    @supports (animation-timeline: view()) {
-      .reveal > * {
-        animation-name: fade-up;
-        animation-timing-function: linear;
-        animation-fill-mode: both;
-        animation-timeline: view();
-        animation-range: entry 10% cover 30%;
-        animation-range: entry calc(10% + mod(sibling-index() - 1, var(--cols, 3)) * 6%) cover
-          calc(30% + mod(sibling-index() - 1, var(--cols, 3)) * 6%);
-      }
-
-      /*
-       * Counters (§5 StatCounter): `--n` counts up on the view timeline and is shown through a CSS
-       * counter in ::after; the real number stays in the DOM (visually hidden, still read out).
-       * Outside this gate nothing happens and `.stat__num` is simply the visible figure.
-       */
-      .stat__value:not(.stat__value--static) {
-        counter-reset: n var(--n);
-        animation-name: count-up;
-        animation-timing-function: linear;
-        animation-fill-mode: both;
-        animation-timeline: view();
-        animation-range: entry 20% cover 45%;
-      }
-
-      .stat__value:not(.stat__value--static)::after {
-        content: counter(n);
-        content: counter(n) / '';
-      }
-
-      .stat__value:not(.stat__value--static) .stat__num {
-        position: absolute;
-        inline-size: 1px;
-        block-size: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-    }
   }
 
   @keyframes hero-open {
@@ -365,74 +560,6 @@
   @keyframes header-rule {
     from {
       border-block-end-color: transparent;
-    }
-  }
-
-  @keyframes fade-up {
-    from {
-      opacity: 0;
-      translate: 0 1rem;
-    }
-  }
-
-  @keyframes count-up {
-    from {
-      --n: 0;
-    }
-
-    to {
-      --n: var(--to);
-    }
-  }
-
-  /* Maßlinie draw-on: the line scales from 0 to 1, the second half follows the first. */
-  @media (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: view()) {
-      .mass[data-draw~='scroll'] {
-        view-timeline: --mass block;
-      }
-
-      .mass[data-draw~='scroll'] .mass__line {
-        animation-name: mass-draw;
-        animation-timing-function: linear;
-        animation-fill-mode: both;
-        animation-timeline: --mass;
-        animation-range: entry 0% cover 35%;
-      }
-
-      .mass[data-draw~='scroll'] .mass__line:last-child {
-        animation-range: entry 15% cover 50%;
-      }
-
-      .mass[data-draw~='scroll'][data-orientation='v'] .mass__line {
-        animation-name: mass-draw-v;
-      }
-    }
-
-    @supports (scale: 1 1) {
-      .mass[data-draw~='load'] .mass__line {
-        animation: mass-draw var(--dur-4) var(--ease-pencil) both;
-      }
-
-      .mass[data-draw~='load'] .mass__line:last-child {
-        animation-delay: calc(var(--dur-4) / 2);
-      }
-
-      .mass[data-draw~='load'][data-orientation='v'] .mass__line {
-        animation-name: mass-draw-v;
-      }
-    }
-  }
-
-  @keyframes mass-draw {
-    from {
-      scale: 0 1;
-    }
-  }
-
-  @keyframes mass-draw-v {
-    from {
-      scale: 1 0;
     }
   }
 

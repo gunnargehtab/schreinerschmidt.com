@@ -23,6 +23,8 @@ if (root && list && status) {
   root.addEventListener('change', (e) => {
     const next = e.target as HTMLInputElement;
     if (next.name !== 'kategorie') return;
+    // A card that comes back from `display: none` would start its reveal pending (§6 "Engine tiers").
+    list.classList.remove('reveal');
     if (!document.startViewTransition || reduce.matches || !current) return apply(next);
     current.checked = true;
     running?.skipTransition();
