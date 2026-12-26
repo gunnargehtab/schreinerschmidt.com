@@ -267,70 +267,6 @@
   }
 
   /*
-   * Sketch → photo (below the fold only). Finished state = photo, and the photo's opacity is
-   * never animated: the decorative pencil layer lies ON TOP and fades out on the view timeline
-   * while the photo settles from a slight scale. Where that timeline cannot run (Firefox, reduced
-   * motion) the sketch layer is simply not displayed, so the photo is all there is.
-   */
-  .sketch-photo {
-    display: grid;
-    aspect-ratio: var(--ar);
-    overflow: clip;
-  }
-
-  .sketch-photo > * {
-    grid-area: 1 / 1;
-    inline-size: 100%;
-    block-size: 100%;
-  }
-
-  .sketch-photo__sketch {
-    display: none;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: view()) {
-      .sketch-photo {
-        view-timeline: --sp block;
-      }
-
-      .sketch-photo__sketch {
-        display: block;
-        animation-name: sp-sketch;
-        animation-timing-function: linear;
-        animation-fill-mode: both;
-        animation-timeline: --sp;
-        animation-range: entry 0% cover 60%;
-      }
-
-      .sketch-photo__img {
-        animation-name: sp-photo;
-        animation-timing-function: linear;
-        animation-fill-mode: both;
-        animation-timeline: --sp;
-        animation-range: cover 30% cover 55%;
-      }
-    }
-  }
-
-  @keyframes sp-sketch {
-    0%,
-    55% {
-      opacity: 1;
-    }
-
-    to {
-      opacity: 0;
-    }
-  }
-
-  @keyframes sp-photo {
-    from {
-      scale: 1.03;
-    }
-  }
-
-  /*
    * Scroll-driven: hero inset → full-bleed, header condense, counters, section reveals, Jahresringe.
    * Base CSS = the framed hero (the finished state for Firefox and reduced motion). The clip-path
    * only ever hides the margins outside the content column, never the image (§0.4). The inset
@@ -412,88 +348,6 @@
         white-space: nowrap;
       }
     }
-
-    /*
-     * Jahresringe (§6 catalogue): each milestone <li> drives a named view timeline (--m1 … --m8) that
-     * the section hoists with timeline-scope; the ring with the same index lights up as its milestone
-     * scrolls in. Base CSS already shows every milestone ring in the accent colour.
-     */
-    @supports (timeline-scope: --a) and (animation-timeline: view()) {
-      .jahresringe {
-        timeline-scope: --m1, --m2, --m3, --m4, --m5, --m6, --m7, --m8;
-      }
-
-      .jahresringe__item:nth-child(1) {
-        view-timeline: --m1 block;
-      }
-
-      .jahresringe__item:nth-child(2) {
-        view-timeline: --m2 block;
-      }
-
-      .jahresringe__item:nth-child(3) {
-        view-timeline: --m3 block;
-      }
-
-      .jahresringe__item:nth-child(4) {
-        view-timeline: --m4 block;
-      }
-
-      .jahresringe__item:nth-child(5) {
-        view-timeline: --m5 block;
-      }
-
-      .jahresringe__item:nth-child(6) {
-        view-timeline: --m6 block;
-      }
-
-      .jahresringe__item:nth-child(7) {
-        view-timeline: --m7 block;
-      }
-
-      .jahresringe__item:nth-child(8) {
-        view-timeline: --m8 block;
-      }
-
-      .rings__ring--mark {
-        animation-name: ring-mark;
-        animation-timing-function: linear;
-        animation-fill-mode: both;
-        animation-range: entry 0% cover 40%;
-      }
-
-      .rings__ring--mark[data-milestone='1'] {
-        animation-timeline: --m1;
-      }
-
-      .rings__ring--mark[data-milestone='2'] {
-        animation-timeline: --m2;
-      }
-
-      .rings__ring--mark[data-milestone='3'] {
-        animation-timeline: --m3;
-      }
-
-      .rings__ring--mark[data-milestone='4'] {
-        animation-timeline: --m4;
-      }
-
-      .rings__ring--mark[data-milestone='5'] {
-        animation-timeline: --m5;
-      }
-
-      .rings__ring--mark[data-milestone='6'] {
-        animation-timeline: --m6;
-      }
-
-      .rings__ring--mark[data-milestone='7'] {
-        animation-timeline: --m7;
-      }
-
-      .rings__ring--mark[data-milestone='8'] {
-        animation-timeline: --m8;
-      }
-    }
   }
 
   @keyframes hero-open {
@@ -528,15 +382,6 @@
 
     to {
       --n: var(--to);
-    }
-  }
-
-  /* currentColor (the figure's --sketch), not a light-dark() token: Chrome interpolates
-     light-dark() inside keyframes to garbage (oklab with chroma > 10). */
-  @keyframes ring-mark {
-    from {
-      stroke: currentColor;
-      stroke-width: 1.25;
     }
   }
 

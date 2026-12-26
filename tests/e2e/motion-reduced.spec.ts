@@ -159,7 +159,10 @@ const finishedState = (page: Page, mode: Mode): Promise<Finished> =>
       // Condensed (.85) is the finished state once scrolled; without the scroll timeline it stays at 1.
       check('.site-header .wordmark', (s) => (mode !== 'scrolled' && !unit(s.scale) ? `scale ${s.scale}` : noAnim(s)));
       check('.site-header', (s) => (s.borderBlockEndColor === 'rgba(0, 0, 0, 0)' ? 'rule transparent' : noAnim(s)));
-      check('.sketch-photo__sketch', (s) => (s.opacity !== '0' ? `sketch layer shown (opacity ${s.opacity})` : null));
+      // The wipe: at its end the clipping wrapper with the pencil layer has left the photo.
+      check('.sketch-photo__cut', (s) =>
+        s.translate !== '100%' ? `pencil layer not cut away (translate ${s.translate})` : null,
+      );
       check('.sketch-photo__img', (s) => (!unit(s.scale) ? `scale ${s.scale}` : noAnim(s)));
       check('.rings__ring--mark', (s) => noAnim(s));
       check('.nav-sheet, .nav__panel, .theme-toggle__panel', (s) =>
