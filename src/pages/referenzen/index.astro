@@ -63,5 +63,10 @@ const projects = await getProjects();
       content-visibility: auto;
       contain-intrinsic-size: auto 22rem;
     }
+
+    /* Paint containment clipped the focus ring of the link that fills the card. */
+    .gallery__item:nth-child(n + 4):focus-within {
+      content-visibility: visible;
+    }
   }
 </style>

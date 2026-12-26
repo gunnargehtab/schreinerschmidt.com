@@ -8,8 +8,8 @@ import { expect, test, type Page } from '@playwright/test';
 // tests/e2e/motion-reduced.spec.ts covers reduced motion and the state after a full scroll.
 // Navigate relative to baseURL; the base path contains a dot.
 
-/** The gate of the triggered tier, exactly as motion.css writes it. */
-const TRIGGERED = '(animation-trigger: --t play-once)';
+/** The gate of the triggered tier, exactly as motion.css writes it: both halves of a trigger. */
+const TRIGGERED = '(animation-trigger: --t play-once) and (timeline-trigger: --t view() entry min(1%, 1px))';
 /** No visible card may stay below 0.99 opacity once this long has passed at a resting position. */
 const SETTLE_MS = 1500;
 /** A card with this much of it in view (or all of it) counts as visible; the trigger fires at ≤ 3.5rem. */
@@ -219,6 +219,24 @@ test.describe('Referenzen: the first row and the filter', () => {
   });
 });
 
+test.describe('keyboard', () => {
+  test('a card that receives the focus is solid, wherever its link sat in the window @cross-engine', async ({
+    page,
+  }) => {
+    // At this height the first service links start just above the lower edge of the window.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('leistungen/');
+    await page.evaluate(() => document.fonts.ready);
+    for (const index of [0, 1, 4]) {
+      const link = page.locator('.reveal a.service-card__link').nth(index);
+      await link.focus();
+      await expect
+        .poll(() => link.evaluate((a) => getComputedStyle(a.closest('.reveal > *')!).opacity), { timeout: 3000 })
+        .toBe('1');
+    }
+  });
+});
+
 test.describe('the content gates', () => {
   /** Selectors of content that both tiers animate, and of content that only the triggered tier may. */
   const BOTH = ['.reveal > *', '.sketch[data-draw~="scroll"] path', '.mass[data-draw~="scroll"] .mass__line'];
@@ -253,12 +271,12 @@ test.describe('the content gates', () => {
 
     const squash = (text: string) => text.replace(/\s+/g, '');
     const triggered = squash(TRIGGERED);
-    const negated = `not${triggered}`;
+    const negated = `not(${triggered})`;
     const mentions = css.conditions.filter((c) => c.includes('animation-trigger'));
     const positive = mentions.filter((c) => !c.includes('not('));
     const fallback = mentions.filter((c) => c.includes('not('));
-    // Both gates exist, and every gate that mentions the trigger uses the one declaration: the
-    // triggered tier is exactly that declaration, the fallback negates exactly it and asks for view
+    // Both gates exist, and every gate that mentions the trigger uses the one condition: the
+    // triggered tier is exactly that condition, the fallback negates exactly it and asks for view
     // timelines. So for any engine at most one of them matches.
     expect(positive.length, 'triggered gate').toBeGreaterThan(0);
     expect(fallback.length, 'fallback gate').toBeGreaterThan(0);
@@ -298,7 +316,7 @@ test.describe('the content gates', () => {
           counter: getComputedStyle(document.querySelector('.stat__value:not(.stat__value--static)')!).animationName,
         };
       },
-      [TRIGGERED, `(animation-timeline: view()) and (not ${TRIGGERED})`] as const,
+      [TRIGGERED, `(animation-timeline: view()) and (not (${TRIGGERED}))`] as const,
     );
     expect(here.triggered && here.fallback, 'both gates match').toBe(false);
     if (here.triggered) {

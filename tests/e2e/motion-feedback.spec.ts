@@ -5,8 +5,11 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 const BA = 'intern/interaktion/';
 
-/** The engine has scroll-triggered animations (Chrome, Edge 146+). */
-const triggered = (page: Page) => page.evaluate(() => CSS.supports('animation-trigger: --t play-once'));
+/** The engine has scroll-triggered animations (Chrome, Edge 146+): both halves, as in the gate of motion.css. */
+const triggered = (page: Page) =>
+  page.evaluate(() =>
+    CSS.supports('(animation-trigger: --t play-once) and (timeline-trigger: --t view() entry min(1%, 1px))'),
+  );
 
 const scrollTo = (target: Locator) =>
   target.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));

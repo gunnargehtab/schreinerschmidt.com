@@ -151,7 +151,7 @@
         }
 
         /* Triggered: the first entries repeat the red pass of the draw-on (pass 4 at 1200 ms). */
-        @supports (animation-trigger: --t play-once) {
+        @supports (animation-trigger: --t play-once) and (timeline-trigger: --t view() entry min(1%, 1px)) {
           animation-delay: calc(var(--sketch-delay) + 1200ms), 0s;
           animation-timeline: auto;
           animation-trigger:
@@ -248,7 +248,7 @@
      * black passes stand by 1900 ms, the red one by 2200 ms (strokes of 900 ms at most), plus
      * the card's own delay.
      */
-    @supports (animation-trigger: --t play-once) {
+    @supports (animation-trigger: --t play-once) and (timeline-trigger: --t view() entry min(1%, 1px)) {
       .sketch[data-draw~='scroll'] {
         [data-part],
         &:has([data-part='bleistift'], [data-part='hobel']) [data-pass='4'] path {

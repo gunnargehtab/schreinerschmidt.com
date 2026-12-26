@@ -39,8 +39,8 @@ const visibleLineState = (page: Page) =>
 const drawn = (scale: string) => scale === 'none' || scale === '1' || scale === '1 1';
 
 /** The gate of the triggered tier (motion.css). Chromium must be in it; the other engines are not yet. */
-const TRIGGERED = 'animation-trigger: --t play-once';
-const supportsTriggers = (page: Page) => page.evaluate((d) => CSS.supports(d), TRIGGERED);
+const TRIGGERED = '(animation-trigger: --t play-once) and (timeline-trigger: --t view() entry min(1%, 1px))';
+const supportsTriggers = (page: Page) => page.evaluate((c) => CSS.supports(c), TRIGGERED);
 
 /** The headline Maßlinie: the `::before` of the accent phrase, measured against the phrase's own box. */
 const headlineMass = (page: Page) =>

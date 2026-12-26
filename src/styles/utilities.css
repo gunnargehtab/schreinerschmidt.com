@@ -113,4 +113,9 @@
     content-visibility: auto;
     contain-intrinsic-size: auto var(--cv-size, 40rem);
   }
+
+  /* Paint containment would clip a focus ring at the edge of the block. */
+  .cv-auto:focus-within {
+    content-visibility: visible;
+  }
 }

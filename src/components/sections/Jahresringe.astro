@@ -4,7 +4,7 @@
 // On narrow containers the rings sit small above the list. Base CSS shows the whole tree with the
 // milestone rings in the accent colour. Where view timelines exist the tree grows with the reader
 // (the scene at the end of the <style> below): the years up to a milestone grow, one after the
-// other, while that milestone passes the middle of the window, and its ring turns red.
+// other, while that milestone crosses a line at 68 % of the window height, and its ring turns red.
 // Milestones are props; the page passes them from src/content/pages/ueber-uns.yaml. The defaults
 // below are SAMPLES for the demo, every one flagged `placeholder` until the owner confirms them.
 import { getEntry } from 'astro:content';
@@ -215,9 +215,8 @@ const figureCaption =
 
         /*
          * Below 48rem the rings are not sticky and have left the screen when the list arrives, so
-         * the figure itself is every milestone's timeline: all years queue up behind each other, a
-         * rem of scroll apart, and the last of 18 is done at `cover 45%`. More years start earlier
-         * than the figure can show; `min()` still ends them there.
+         * the figure itself is every milestone's timeline, and the tree is complete at `cover 45%`,
+         * with the figure still in full view.
          */
         .jahresringe__rings {
           view-timeline-name: --m1, --m2, --m3, --m4, --m5, --m6, --m7, --m8;
@@ -230,8 +229,8 @@ const figureCaption =
           animation-timing-function: linear;
           animation-fill-mode: both;
           animation-timeline: var(--_timeline, none);
-          animation-range-start: cover min(45%, 45% - 21rem + var(--rings-at) * 1rem);
-          animation-range-end: cover min(45%, 45% - 17rem + var(--rings-at) * 1rem);
+          animation-range-start: entry 0%;
+          animation-range-end: cover 45%;
         }
 
         .jahresringe__rings :global([data-year] > g) {
@@ -277,16 +276,14 @@ const figureCaption =
           animation-timing-function: linear;
           animation-fill-mode: both;
           animation-timeline: var(--_timeline, none);
-          animation-range-start: cover min(45%, 45% - 21rem + var(--rings-at) * 1rem);
-          animation-range-end: cover min(45%, 45% - 17rem + var(--rings-at) * 1rem);
+          animation-range-start: entry 0%;
+          animation-range-end: cover 45%;
         }
 
         /*
          * From 48rem the rings stick beside the list, and each milestone is the timeline of its own
          * group. The inset puts the line a milestone has to cross level with the tree instead of at
-         * the lower edge of the window. The queue starts again with every group; a year takes 4rem
-         * of scroll and the next one follows 1rem behind, so one year is unhurried and seven do not
-         * hold up the next milestone.
+         * the lower edge of the window.
          */
         @container section (inline-size >= 48rem) {
           .jahresringe__rings {
@@ -335,8 +332,35 @@ const figureCaption =
           }
 
           .jahresringe__rings :global(:is([data-year], .rings__ring--mark)) {
-            animation-range-start: entry calc(var(--rings-at) * 1.25rem);
-            animation-range-end: entry calc(var(--rings-at) * 1.25rem + 3.5rem);
+            animation-range-start: entry 0%;
+            animation-range-end: entry 100%;
+          }
+        }
+
+        /*
+         * The queue: one year after the other. It needs math in the ranges, which Safari 26 does not
+         * parse (design-system §10). The values hold `var()`, so a plain declaration before them
+         * would be no fallback: they only turn invalid at computed-value time, and every year would
+         * get its whole timeline and never finish in view. Hence the gate. Without it the years of a
+         * group grow together, on the ranges above.
+         *
+         * Phones: a rem of scroll apart, the last of 18 years is done at `cover 45%`. More years
+         * start earlier than the figure can show; `min()` still ends them there.
+         * Beside the list: the queue starts again with every group; a year takes 3.5rem of scroll and
+         * the next one follows 1.25rem behind, so one year is unhurried and seven do not hold up the
+         * next milestone.
+         */
+        @supports (animation-range-start: entry calc(1rem + 1%)) {
+          .jahresringe__rings :global(:is([data-year], .rings__ring--mark)) {
+            animation-range-start: cover min(45%, 45% - 21rem + var(--rings-at) * 1rem);
+            animation-range-end: cover min(45%, 45% - 17rem + var(--rings-at) * 1rem);
+          }
+
+          @container section (inline-size >= 48rem) {
+            .jahresringe__rings :global(:is([data-year], .rings__ring--mark)) {
+              animation-range-start: entry calc(var(--rings-at) * 1.25rem);
+              animation-range-end: entry calc(var(--rings-at) * 1.25rem + 3.5rem);
+            }
           }
         }
       }

@@ -213,6 +213,18 @@ test.describe('scenes at rest: engines without view timelines @cross-engine', ()
 test.describe('the finished picture in every engine @cross-engine', () => {
   test.use({ reducedMotion: 'no-preference' });
 
+  // On a phone the figure leaves the screen before the milestones arrive, so the tree has to be complete
+  // while it is in the middle of the window, also in engines without math in `animation-range`.
+  test('on a phone the tree is complete while the figure is in the middle of the window', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, 'ueber-uns/');
+    await page.evaluate(() => {
+      document.querySelector('.jahresringe__rings')!.scrollIntoView({ block: 'center', behavior: 'instant' });
+    });
+    await settle(page);
+    await expect.poll(async () => allGrown(await tree(page))).toBe(true);
+  });
+
   // The growth rests on the SVG `transform` attribute being the value a CSS animation returns to.
   // Whatever an engine makes of that, a reader who has scrolled past must see the whole tree.
   test('past the milestones the tree is complete, past the stage the photo is alone', async ({ page }) => {
