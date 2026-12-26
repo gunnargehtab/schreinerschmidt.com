@@ -443,7 +443,7 @@ jobs:
   - The artifact upload and the deploy and smoke jobs are skipped until Pages exists: `steps.pages.outcome` and the build job's output `pages`.
 - **`quality.yml`** (weekly + manual): `build:audit` → serve → Lighthouse, plus external link checks; reports uploaded.
 - **`site-assistant.yml`** (push to main, pull requests, manual; phase 7e): `npm run test:assistant` on Chromium, the same step `verify` ends with (§8 "Endpoint"). It sets no env of its own, because `--env-file` never overrides a set variable, and it never deploys.
-- **`dependabot.yml`:** npm weekly (Astro packages grouped, `typescript >= 7` ignored); Actions monthly.
+- **`dependabot.yml`:** npm weekly for the site (Astro packages grouped) and for `assistant/` (minor and patch updates in one pull request, new releases wait 14 days, security updates don't); `typescript >= 7` ignored in both; Actions monthly.
 - **One-time setup** (after user confirmation):
   1. Repo-local git identity.
   2. `git remote set-url origin https://github.com/gunnargehtab/schreinerschmidt.com.git`.
