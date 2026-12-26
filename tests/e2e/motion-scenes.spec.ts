@@ -20,7 +20,7 @@ const open = async (page: Page, path: string) => {
   await page.evaluate(() => document.fonts.ready);
 };
 
-/** Whether this engine runs the scenes tier at all (Chrome, Edge, Safari 26+; not Firefox). */
+/** Whether this engine runs the scenes tier at all (Chrome, Edge, Safari 26+, Firefox 159+). */
 const hasScenes = (page: Page) =>
   page.evaluate(() => CSS.supports('animation-timeline: view()') && CSS.supports('timeline-scope: --a'));
 
@@ -112,7 +112,7 @@ interface Tree {
     /** The milestone (1-based) whose group the year belongs to. */
     group: number;
     visible: boolean;
-    /** Drawn width against the full-grown width: 1 = grown. */
+    /** The size the ring is drawn at, against its full size: 1 = grown. */
     grown: number;
     animated: boolean;
   }[];
@@ -126,7 +126,8 @@ const tree = (page: Page): Promise<Tree> =>
   page.evaluate(() => {
     const figure = document.querySelector<HTMLElement>('.jahresringe__rings')!;
     const svg = figure.querySelector<SVGSVGElement>('svg.rings')!;
-    const unit = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+    // Read from the transforms, not from the boxes: Firefox counts the stroke into an SVG client rect.
+    const full = svg.getScreenCTM()!.a;
     let group = 0;
     const years = [...svg.querySelectorAll<SVGGElement>('[data-year]')].map((g) => {
       group = Number(g.dataset['milestone'] ?? group);
@@ -135,7 +136,7 @@ const tree = (page: Page): Promise<Tree> =>
         year: Number(g.dataset['year']),
         group,
         visible: getComputedStyle(path).visibility === 'visible',
-        grown: path.getBoundingClientRect().width / (path.getBBox().width * unit),
+        grown: path.getScreenCTM()!.a / full,
         animated: getComputedStyle(g).animationName !== 'none',
       };
     });

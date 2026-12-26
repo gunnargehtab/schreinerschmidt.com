@@ -367,11 +367,17 @@ const figureCaption =
     }
 
     /* Hidden until its turn (a discrete flip at 0 %, no fade): a year that waits would lie on the
-       ring before it and thicken or discolour that line. It appears on that ring and moves out. */
+       ring before it and thicken or discolour that line. It appears on that ring and moves out.
+       The end value is spelled out: without it the ring returns to the visibility it inherits from
+       the year around it, and Firefox keeps the value from when that one was still hidden. */
     @keyframes ring-grow {
       from {
         transform: none;
         visibility: hidden;
+      }
+
+      to {
+        visibility: visible;
       }
     }
 
