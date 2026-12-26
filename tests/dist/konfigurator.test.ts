@@ -106,6 +106,23 @@ describeDist('konfigurator: pages', () => {
   });
 });
 
+describeDist('konfigurator: stylesheet', () => {
+  // The wizard's sheets cost a page 3.4 KB gz (src/styles/configurator.css). Inlined everywhere they pushed
+  // the Home document over what fits into the first two network round trips (docs/design-system.md §7).
+  const css = (page: DistPage) => page.root.querySelectorAll('style').map((s) => s.rawText).join('\n');
+  const RULE = '.choice-group--cards';
+
+  it.each(wizardPages)('%s carries the wizard rules', (_p, page) => {
+    expect(css(page)).toContain(RULE);
+  });
+
+  it('no other page does', () => {
+    const others = pages.filter((p) => !wizardPages.some(([, w]) => w === p));
+    expect(others.length).toBeGreaterThan(20);
+    expect(others.filter((p) => css(p).includes(RULE)).map((p) => p.rel)).toEqual([]);
+  });
+});
+
 describeDist('konfigurator: registry and markup in lockstep', () => {
   const demo = isDemo();
 

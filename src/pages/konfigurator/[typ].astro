@@ -11,6 +11,8 @@ import { KONFIGURATOR_TYPEN, TYP_LABELS, type KonfiguratorTyp } from '../../lib/
 import { getPageCopy } from '../../lib/page-copy';
 import { konfiguratorSchema } from '../../lib/page-copy/konfigurator';
 import { asset, url } from '../../lib/url';
+// After PageLayout on purpose: global.css has to come first (see styles/configurator.css).
+import '../../styles/configurator.css';
 
 export const getStaticPaths = (() => KONFIGURATOR_TYPEN.map((typ) => ({ params: { typ } }))) satisfies GetStaticPaths;
 

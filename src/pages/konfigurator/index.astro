@@ -8,6 +8,8 @@ import PageLayout from '../../layouts/PageLayout.astro';
 import { getPageCopy } from '../../lib/page-copy';
 import { konfiguratorSchema } from '../../lib/page-copy/konfigurator';
 import { asset } from '../../lib/url';
+// After PageLayout on purpose: global.css has to come first (see styles/configurator.css).
+import '../../styles/configurator.css';
 
 const copy = await getPageCopy('konfigurator', konfiguratorSchema);
 ---
