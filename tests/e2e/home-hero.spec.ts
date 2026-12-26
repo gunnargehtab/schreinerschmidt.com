@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
+import { requireTriggers, supportsTriggers } from '../helpers/motion-tiers';
 
 // Home hero and StatCounter (docs/design-system.md §5, §6, §8). Navigate relative to the base.
-// Engine-independent checks carry @cross-engine: Firefox is the "finished state" reference
-// (no scroll-driven animations), Chromium the enhanced path: the frame is scrubbed, the annotations
-// and the counters are triggered once when they come into view (§6 "Engine tiers").
+// Engine-independent checks carry @cross-engine. The enhanced path is checked in Chromium: the frame is
+// scrubbed; in the triggered tier the annotations and the counters play once when they come into view
+// (§6 "Engine tiers").
 
 const WIDTHS = [320, 360, 390, 768, 1024, 1280, 1440];
 
@@ -37,10 +38,6 @@ const visibleLineState = (page: Page) =>
       .map((el) => getComputedStyle(el).scale);
   }, VISIBLE_LINES);
 const drawn = (scale: string) => scale === 'none' || scale === '1' || scale === '1 1';
-
-/** The gate of the triggered tier (motion.css). Chromium must be in it; the other engines are not yet. */
-const TRIGGERED = '(animation-trigger: --t play-once) and (timeline-trigger: --t view() entry min(1%, 1px))';
-const supportsTriggers = (page: Page) => page.evaluate((c) => CSS.supports(c), TRIGGERED);
 
 /** The headline Maßlinie: the `::before` of the accent phrase, measured against the phrase's own box. */
 const headlineMass = (page: Page) =>
@@ -158,8 +155,8 @@ test.describe('home hero @cross-engine', () => {
     expect(nums[0]).toMatch(/^\d{2}$/); // years since 2010
     expect(nums[1]).toBe('115');
     expect(nums[2]).toBe('5,0');
-    // Only the triggered tier counts. Everywhere else (Firefox, and Safari, which would have to scrub
-    // the figure) the number itself is the visible text and nothing is attached to it.
+    // Only the triggered tier counts. Everywhere else, where the figure would have to be scrubbed, the
+    // number itself is the visible text and nothing is attached to it.
     if (!(await supportsTriggers(page))) {
       const num = page.locator('.stat__num').nth(1);
       await expect(num).toHaveCSS('clip-path', 'none');
@@ -223,7 +220,7 @@ test.describe('home hero enhancements (chromium)', () => {
 
   test('annotations wait below the fold and draw once when they come into view', async ({ page }) => {
     await page.goto('');
-    expect(await supportsTriggers(page), 'Chromium is in the triggered tier').toBe(true);
+    await requireTriggers(page);
     // A Maßlinie that is not fully in view yet is pending: paused on its first keyframe, not drawn
     // out of sight. (At 1280 × 720 and on phones the horizontal one is below the fold.)
     const atLoad = await page.evaluate((selector) => {
@@ -254,7 +251,7 @@ test.describe('home hero enhancements (chromium)', () => {
 
   test('the counters wait for their row, count once and rest on the final figure', async ({ page }) => {
     await page.goto('');
-    expect(await supportsTriggers(page), 'Chromium is in the triggered tier').toBe(true);
+    await requireTriggers(page);
     const counter = () =>
       page.evaluate(() => {
         const value = document.querySelectorAll('.stat__value')[1]!;

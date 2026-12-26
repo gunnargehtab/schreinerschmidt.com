@@ -2,9 +2,9 @@
  * Motion (docs/design-system.md §3 "Draw-on", §6).
  * Rules: base CSS renders the finished state; hidden start states live only inside @keyframes,
  * gated by prefers-reduced-motion: no-preference and @supports. Content (cards, drawings,
- * Maßlinien, counters) is scroll-TRIGGERED where `animation-trigger` exists and plays once; pictures
- * (hero frame, header) are scrubbed. Firefox (no scroll-driven animations, no cross-document view
- * transitions) gets the finished state and instant navigation.
+ * Maßlinien, counters) is scroll-TRIGGERED in Chrome and Edge 160+ and plays once; pictures (hero
+ * frame, header) are scrubbed. Engines without scroll-driven animations or cross-document view
+ * transitions get the finished state and instant navigation.
  * Motion that belongs to one component lives with it, in `@layer motion` of its own stylesheet.
  */
 
@@ -210,14 +210,22 @@
   /*
    * Content motion (§0.9 "scrub pictures, trigger content", §6 "Engine tiers"). Three gates, all
    * inside prefers-reduced-motion: no-preference:
-   *   Triggered  @supports (animation-trigger: …) and (timeline-trigger: …)             Chrome, Edge 146+
-   *     time-based, plays once when the item comes into view and always finishes.
-   *   Scrubbed   @supports (animation-timeline: view()) and (not (animation-trigger: …))   Safari 26+
-   *     the same keyframes on a short range that ends low in the viewport.
-   *   Scenes     @supports (animation-timeline: view() | scroll())  Chrome, Edge, Safari 26+
+   *   Triggered  @supports (animation-trigger: …) and (timeline-trigger: …) and (corner: 0)
+   *     Chrome, Edge 160+. Time-based, plays once when the item comes into view and always finishes.
+   *   Scrubbed   @supports (animation-timeline: view()) and (not (…all of the above…))
+   *     Safari 26+, Firefox 159+, Chrome 115–159. The same keyframes on a short range that ends low
+   *     in the viewport.
+   *   Scenes     @supports (animation-timeline: view() | scroll())     all of these engines
    *     scrubbed pictures (hero frame, header); the other scenes live with their components.
-   * Firefox matches none of them and renders the finished state. The triggered gate asks for both
-   * halves: an engine that attached the animation but never fired it would leave content hidden.
+   * Older engines match none of them and render the finished state. The triggered gate asks for both
+   * halves of a trigger: an engine that attached the animation but never fired it would leave
+   * content hidden.
+   *
+   * `corner` IS NOT USED HERE. It is in the gate to keep Chrome 146–159 out: up to 158 the tab
+   * crashes when an element with a trigger sits in a size container whose query flips between two
+   * layout passes of one frame. The grid of `.section` does that at window widths just above a
+   * breakpoint, so whole pages died (docs/design-system.md §10 "Triggers crash Chrome 146–158").
+   * 160 is the first version with the fix in every build, and the one that shipped `corner`.
    *
    * LONGHANDS only. The CSS minifier (lightningcss, no browser targets in the Astro build) folds a
    * following `animation-timeline` into the `animation` shorthand, where it is a reset-only
@@ -238,7 +246,7 @@
       scroll-margin-block-end: 4rem;
     }
 
-    @supports (animation-trigger: --t play-once) and (timeline-trigger: --t view() entry min(1%, 1px)) {
+    @supports (animation-trigger: --t play-once) and (timeline-trigger: --t view() entry min(1%, 1px)) and (corner: 0) {
       /*
        * Section reveals: each card is its own trigger. `--sketch-delay` (registered above, so
        * `sibling-index()` is resolved here on the card and not on the path that reads it) hands the
@@ -380,11 +388,12 @@
     }
 
     /*
-     * Scrubbed fallback (Safari 26+): reveals are solid once the card's top edge has climbed 14 % of
-     * its way through the window, i.e. where text is read. No stagger, no counters.
+     * Scrubbed fallback (Safari, Firefox, Chrome before 160): reveals are solid once the card's top
+     * edge has climbed 14 % of its way through the window, i.e. where text is read. No stagger, no
+     * counters.
      */
     @supports (animation-timeline: view()) and
-      (not ((animation-trigger: --t play-once) and (timeline-trigger: --t view() entry min(1%, 1px)))) {
+      (not ((animation-trigger: --t play-once) and (timeline-trigger: --t view() entry min(1%, 1px)) and (corner: 0))) {
       .reveal > * {
         animation-name: fade-up;
         animation-timing-function: linear;
@@ -520,7 +529,7 @@
 
   /*
    * Scenes (scrubbed pictures): hero inset → full-bleed and the header condense.
-   * Base CSS = the framed hero (the finished state for Firefox and reduced motion). The clip-path
+   * Base CSS = the framed hero (the finished state without scroll timelines). The clip-path
    * only ever hides the margins outside the content column, never the image (§0.4). The inset
    * resolves against the full-bleed figure, so it lands exactly on the content column edges.
    */

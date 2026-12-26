@@ -1,8 +1,8 @@
 ---
 // Home hero (docs/design-system.md §5 Heroes, §6 "Hero inset → full-bleed", §8 Home 2).
 // Eyebrow, h1 with the Fraunces accent, lead, two CTAs, the RatingBadge, then the panorama: a
-// full-bleed <picture> clipped to the content column (base CSS = framed, the finished state for
-// Firefox and reduced motion) that opens to the viewport edges on `scroll(root)` where
+// full-bleed <picture> clipped to the content column (base CSS = framed, the finished state without
+// scroll timelines and with reduced motion) that opens to the viewport edges on `scroll(root)` where
 // scroll-driven animations exist (motion.css `hero-open`, clip-path only; the image itself is never
 // hidden or faded). The accent phrase of the h1 is measured: a Maßlinie above it (pseudo-element of
 // the <em>) draws once at load. The Maßlinie annotations over the photo draw when they come into

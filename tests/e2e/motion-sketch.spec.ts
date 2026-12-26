@@ -1,9 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { requireTriggers, scrollThrough, supportsTriggers } from '../helpers/motion-tiers';
 
 // Moving parts of the sketches (docs/design-system.md §3 "Moving parts", §6; src/styles/motion-sketch.css).
 // The path draws, the group moves: every check reads the `[data-part]` groups and the dash offset of
 // the paths. Motion is checked in Chromium (triggered tier); the finished state carries @cross-engine
-// and also holds in Firefox (no scroll-driven animations) and WebKit (scrubbed fallback).
+// and also holds in Firefox and WebKit (scrubbed fallback).
 // Navigate relative to baseURL; the base path contains a dot.
 
 const HOME = '';
@@ -95,21 +96,6 @@ function movedParts(page: Page, passedOnly = false): Promise<string[]> {
   }, passedOnly);
 }
 
-/** Scrolls through the whole page in viewport steps (instant, whatever `scroll-behavior` says). */
-async function scrollToEnd(page: Page) {
-  await page.evaluate(async () => {
-    const frame = () => new Promise((r) => requestAnimationFrame(() => r(undefined)));
-    const bottom = () => document.documentElement.scrollHeight - window.innerHeight;
-    for (let y = 0; y < bottom(); y += window.innerHeight * 0.6) {
-      window.scrollTo({ top: y, behavior: 'instant' });
-      await frame();
-      await frame();
-    }
-    window.scrollTo({ top: bottom(), behavior: 'instant' });
-    await frame();
-  });
-}
-
 /** Puts the middle of `target` in the middle of the viewport, without smooth scrolling. */
 const centre = (target: Locator) =>
   target.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -152,7 +138,7 @@ test.describe('finished state', () => {
       const before = await read();
       expect(before.length).toBeGreaterThan(0);
       expect([...new Set(before)]).toEqual(['none none none none none']);
-      await scrollToEnd(page);
+      await scrollThrough(page);
       expect([...new Set(await read())]).toEqual(['none none none none none']);
     });
   }
@@ -171,13 +157,13 @@ test.describe('finished state', () => {
     expect(state).toBe('none none 0s none none');
   });
 
-  test('after a full scroll every part stands as drawn @cross-engine', async ({ page, browserName }) => {
+  test('after a full scroll every part stands as drawn @cross-engine', async ({ page }) => {
     await page.goto(HOME);
     expect(await page.locator('svg.sketch [data-part]').count()).toBeGreaterThan(15);
-    await scrollToEnd(page);
-    // Chromium plays every sketch it passed to the end. Where the parts are scrubbed (WebKit) a
-    // sketch that is still on screen may be mid-way, so only those above the viewport count there.
-    const passedOnly = browserName !== 'chromium';
+    await scrollThrough(page);
+    // The triggered tier plays every sketch it passed to the end. Where the parts are scrubbed a sketch
+    // that is still on screen may be mid-way, so only those above the viewport count there.
+    const passedOnly = !(await supportsTriggers(page));
     await expect.poll(() => movedParts(page, passedOnly), { timeout: 12_000 }).toEqual([]);
     // Nothing is left running: the page is at rest.
     await expect
@@ -432,13 +418,17 @@ test.describe('service cards at work', () => {
 
 test.describe('process sketches: once, in view, after the drawing is there', () => {
   // Each sketch on its own page load: a part that has played does not play again.
+  test.beforeEach(async ({ page }) => {
+    await page.goto(HOME);
+    await requireTriggers(page);
+  });
+
   const process = (page: Page, name: string) => sketchWith(page, name, '.process');
   /** The frame in which `name` first leaves its start pose. */
   const firstMove = (frames: Frame[], name: string, key: keyof Pose) =>
     frames.find((f) => Math.abs(part(f, name)[key] - part(frames[0] as Frame, name)[key]) > 0.05);
 
   test('Montage: the van waits for the drawing, pulls up, then the bubble swings and settles', async ({ page }) => {
-    await page.goto(HOME);
     const sketch = process(page, 'bus');
     // Below the fold the animation is pending on its first keyframe.
     const pending = await now(sketch);
@@ -480,7 +470,6 @@ test.describe('process sketches: once, in view, after the drawing is there', () 
   });
 
   test('Beratung: the folding rule unfolds around its joint after the drawing is there', async ({ page }) => {
-    await page.goto(HOME);
     const sketch = process(page, 'zollstock');
     expect(part(await now(sketch), 'zollstock').rotate).toBe(80);
     await centre(sketch);
@@ -496,7 +485,6 @@ test.describe('process sketches: once, in view, after the drawing is there', () 
   });
 
   test('Entwurf: the pencil travels with the head of the red line', async ({ page }) => {
-    await page.goto(HOME);
     const sketch = process(page, 'bleistift');
     expect(part(await now(sketch), 'bleistift').x).toBe(-36);
     await centre(sketch);
@@ -520,7 +508,6 @@ test.describe('process sketches: once, in view, after the drawing is there', () 
   });
 
   test('Fertigung: one push of the plane, then the red shaving', async ({ page }) => {
-    await page.goto(HOME);
     const sketch = process(page, 'hobel');
     expect(part(await now(sketch), 'hobel').x).toBe(-18);
     await centre(sketch);
@@ -541,7 +528,6 @@ test.describe('process sketches: once, in view, after the drawing is there', () 
   });
 
   test('Pflege: the rag wipes twice and comes back to where it lay', async ({ page }) => {
-    await page.goto(HOME);
     const sketch = process(page, 'lappen');
     // Its start is its place: nothing to hide while the drawing is pending.
     expect(part(await now(sketch), 'lappen')).toEqual({ x: 0, y: 0, scaleX: 1, rotate: 0 });

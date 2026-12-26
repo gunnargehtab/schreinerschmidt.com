@@ -132,7 +132,7 @@
      * The red pass redraws on a card at work. The redraw is APPENDED to the draw-on (`draw,
      * redraw`): a second animation that starts with the hover and goes away with it, while the
      * finished `draw` stays what it is. Swapping the name would redraw once more on leave;
-     * reusing `draw` would not redraw at all. Without a draw-on (Firefox) it runs alone.
+     * reusing `draw` would not redraw at all. Without a draw-on (no view timelines) it runs alone.
      */
     .service-card:is(:hover, :has(a:focus-visible)) .sketch {
       [data-pass='4'] path {
@@ -151,7 +151,8 @@
         }
 
         /* Triggered: the first entries repeat the red pass of the draw-on (pass 4 at 1200 ms). */
-        @supports (animation-trigger: --t play-once) and (timeline-trigger: --t view() entry min(1%, 1px)) {
+        @supports (animation-trigger: --t play-once) and (timeline-trigger: --t view() entry min(1%, 1px)) and
+          (corner: 0) {
           animation-delay: calc(var(--sketch-delay) + 1200ms), 0s;
           animation-timeline: auto;
           animation-trigger:
@@ -248,7 +249,7 @@
      * black passes stand by 1900 ms, the red one by 2200 ms (strokes of 900 ms at most), plus
      * the card's own delay.
      */
-    @supports (animation-trigger: --t play-once) and (timeline-trigger: --t view() entry min(1%, 1px)) {
+    @supports (animation-trigger: --t play-once) and (timeline-trigger: --t view() entry min(1%, 1px)) and (corner: 0) {
       .sketch[data-draw~='scroll'] {
         [data-part],
         &:has([data-part='bleistift'], [data-part='hobel']) [data-pass='4'] path {

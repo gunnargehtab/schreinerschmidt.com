@@ -1,15 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
+import { requireTriggers, TRIGGERED } from '../helpers/motion-tiers';
 
 // Engine tiers of content motion (docs/design-system.md §0.9, §6 "Engine tiers").
-// Content is scroll-TRIGGERED where `animation-trigger` exists (Chrome, Edge 146+): it plays once, at
-// its own pace, and always finishes, so every resting position is presentable: no half-faded card,
-// no counter on a wrong figure. Safari gets a short scrubbed fallback, Firefox the finished state.
+// Content is scroll-TRIGGERED in Chrome and Edge 160+: it plays once, at its own pace, and always
+// finishes, so every resting position is presentable: no half-faded card, no counter on a wrong
+// figure. Safari, Firefox and older Chrome versions get a short scrubbed fallback.
 // The two content gates must never match together, or cards would carry two animations.
 // tests/e2e/motion-reduced.spec.ts covers reduced motion and the state after a full scroll.
 // Navigate relative to baseURL; the base path contains a dot.
 
-/** The gate of the triggered tier, exactly as motion.css writes it: both halves of a trigger. */
-const TRIGGERED = '(animation-trigger: --t play-once) and (timeline-trigger: --t view() entry min(1%, 1px))';
 /** No visible card may stay below 0.99 opacity once this long has passed at a resting position. */
 const SETTLE_MS = 1500;
 /** A card with this much of it in view (or all of it) counts as visible; the trigger fires at ≤ 3.5rem. */
@@ -20,18 +19,6 @@ const PAGES = [
   { path: 'leistungen/', name: 'Leistungen' },
   { path: 'referenzen/', name: 'Referenzen' },
 ] as const;
-
-const supportsTriggers = (page: Page) => page.evaluate((c) => CSS.supports(c), TRIGGERED);
-
-/**
- * The triggered tier is Chromium's. There it must exist (a silent skip would hide a broken gate);
- * any other engine skips these tests until it ships `animation-trigger`.
- */
-async function requireTriggers(page: Page, browserName: string) {
-  const supported = await supportsTriggers(page);
-  if (browserName === 'chromium') expect(supported, `Chromium supports ${TRIGGERED}`).toBe(true);
-  test.skip(!supported, 'no animation-trigger: this engine is not in the triggered tier');
-}
 
 const frames = (page: Page) =>
   page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(undefined)))));
@@ -76,13 +63,10 @@ const restProblems = (page: Page): Promise<string[]> =>
 
 test.describe('triggered content rests finished', () => {
   for (const { path, name } of PAGES) {
-    test(`${name} (/${path}): no card rests half faded, no counter on a wrong figure`, async ({
-      page,
-      browserName,
-    }) => {
+    test(`${name} (/${path}): no card rests half faded, no counter on a wrong figure`, async ({ page }) => {
       test.slow(); // one resting position per third of a window, each with its settle time
       await page.goto(path);
-      await requireTriggers(page, browserName);
+      await requireTriggers(page);
       await page.evaluate(() => document.fonts.ready);
       const { max, step } = await page.evaluate(() => ({
         max: document.documentElement.scrollHeight - window.innerHeight,
@@ -112,9 +96,9 @@ test.describe('triggered content rests finished', () => {
     });
   }
 
-  test('a card plays once: back in view it is simply there', async ({ page, browserName }) => {
+  test('a card plays once: back in view it is simply there', async ({ page }) => {
     await page.goto('');
-    await requireTriggers(page, browserName);
+    await requireTriggers(page);
     const card = page.locator('.reveal > *').first();
     const state = () =>
       card.evaluate((el) => ({
@@ -134,7 +118,7 @@ test.describe('triggered content rests finished', () => {
 });
 
 test.describe('Referenzen: the first row and the filter', () => {
-  test('the first three cards are never transparent', async ({ page, browserName }) => {
+  test('the first three cards are never transparent', async ({ page }) => {
     // Sample from the first frame on: a start state would show before any assertion could run.
     await page.addInitScript(() => {
       const w = window as unknown as { __firstRow: { min: number; samples: number } };
@@ -153,7 +137,7 @@ test.describe('Referenzen: the first row and the filter', () => {
       requestAnimationFrame(tick);
     });
     await page.goto('referenzen/');
-    await requireTriggers(page, browserName);
+    await requireTriggers(page);
     const first = page.locator('[data-filter-list] > :nth-child(-n + 3)');
     await expect(first).toHaveCount(3);
     for (const card of await first.all()) {
@@ -174,9 +158,9 @@ test.describe('Referenzen: the first row and the filter', () => {
     expect(seen.min, 'lowest opacity of the first three cards in any frame').toBe(1);
   });
 
-  test('the filter still works after scrolling and leaves nothing pending', async ({ page, browserName }) => {
+  test('the filter still works after scrolling and leaves nothing pending', async ({ page }) => {
     await page.goto('referenzen/');
-    await requireTriggers(page, browserName);
+    await requireTriggers(page);
     const list = page.locator('[data-filter-list]');
     const items = list.locator('> *');
     const total = await items.count();

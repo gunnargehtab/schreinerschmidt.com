@@ -278,7 +278,7 @@ const rangeId = `${id}-range`;
       }
 
       /* One-time hint that the divider can be dragged: 50 % → 58 % → 44 % → back. */
-      @supports (animation-trigger: --t play-once) and (timeline-trigger: --t view() entry min(1%, 1px)) {
+      @supports (animation-trigger: --t play-once) and (timeline-trigger: --t view() entry min(1%, 1px)) and (corner: 0) {
         .ba[data-enhanced] .ba__stage {
           timeline-trigger: --ba-hint view() entry 60% exit 100%;
           trigger-scope: --ba-hint;

@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
+import { scrollThrough } from '../helpers/motion-tiers';
 
 // Reduced motion is respected everywhere (docs/design-system.md §6 principle 6; docs/plan.md §9,
-// Phase 5 definition of done), and Firefox, without scroll-driven animations or cross-document view
-// transitions, shows every page in its finished state (§9 "Firefox is the finished-state reference").
-// Content motion is scroll-triggered where `animation-trigger` exists (§6 "Engine tiers"): a pending
+// Phase 5 definition of done), and every engine shows every page in its finished state after a full
+// scroll, or at once where it has no scroll-driven animations (§9 "Testing").
+// Content motion is scroll-triggered in Chrome and Edge 160+ (§6 "Engine tiers"): a pending
 // item is a PAUSED time-based animation on its first keyframe, so "nothing is left pending" is checked
 // next to "nothing is running". tests/e2e/motion-tiers.spec.ts covers the resting positions in between.
 // Navigate relative to baseURL; the base path contains a dot. The configurator entry is checked
@@ -77,26 +78,6 @@ const runningAnimations = (page: Page) => animationsIn(page, 'running');
 /** Triggered animations whose trigger has not fired: content that is still hidden on its first keyframe. */
 const pendingAnimations = (page: Page) => animationsIn(page, 'paused');
 
-/**
- * Scrolls through the whole page in viewport steps (instant, whatever `scroll-behavior` says) and
- * rests two frames at every step, the last one included. A scroll-triggered animation needs a frame
- * in which its trigger is seen in range; jumping on within the same frame is a jump over the content,
- * which by design stays pending until it is scrolled to (§6 "Engine tiers").
- */
-async function scrollThrough(page: Page) {
-  await page.evaluate(async () => {
-    const step = window.innerHeight * 0.8;
-    const bottom = () => document.documentElement.scrollHeight - window.innerHeight;
-    const rest = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(undefined))));
-    for (let y = 0; y < bottom(); y += step) {
-      window.scrollTo({ top: y, behavior: 'instant' });
-      await rest();
-    }
-    window.scrollTo({ top: bottom(), behavior: 'instant' });
-    await rest();
-  });
-}
-
 interface Finished {
   problems: string[];
   counts: Record<string, number>;
@@ -105,7 +86,7 @@ interface Finished {
 /**
  * - `reduce`: prefers-reduced-motion. No animation may be attached at all, and the counters' real
  *   figure is the visible text.
- * - `static`: an engine without scroll-driven animations (Firefox). Nothing scroll-bound or
+ * - `static`: an engine without scroll-driven animations (see "older engines"). Nothing scroll-bound or
  *   triggered may be attached; the time-based draws at load (headline Maßlinie, 404 shelf,
  *   configurator lead: `draw`, `mass-draw`) may, because they run everywhere and end in the
  *   finished state.
@@ -375,7 +356,7 @@ test.describe('cross-document view transitions run when motion is allowed', () =
   });
 });
 
-test.describe('finished state without scroll-driven animations @cross-engine', () => {
+test.describe('finished state after a full scroll @cross-engine', () => {
   test.use({ reducedMotion: 'no-preference' });
 
   for (const { path, name } of PAGES) {
@@ -383,21 +364,48 @@ test.describe('finished state without scroll-driven animations @cross-engine', (
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
       await page.evaluate(() => document.fonts.ready);
-      const scrollDriven = await page.evaluate(() => CSS.supports('animation-timeline: view()'));
       // Time-based draw-ons (the headline Maßlinie, the 404 shelf, whatever is triggered in the first
       // viewport) take about 2.5 s at most.
       await expect.poll(() => runningAnimations(page), { timeout: 8000 }).toEqual([]);
-      if (!scrollDriven) {
-        // Firefox: nothing hides, nothing waits for a scroll or a trigger.
-        expect((await finishedState(page, 'static')).problems, 'finished state at load').toEqual([]);
-        expect(await pendingAnimations(page), 'pending (triggered) animations at load').toEqual([]);
-      }
       await scrollThrough(page);
       await expect.poll(() => runningAnimations(page), { timeout: 8000 }).toEqual([]);
       // In every engine, a full scroll leaves nothing half drawn, half faded or still waiting.
-      const mode = scrollDriven ? 'scrolled' : 'static';
-      expect((await finishedState(page, mode)).problems, 'finished state after a full scroll').toEqual([]);
+      expect((await finishedState(page, 'scrolled')).problems, 'finished state after a full scroll').toEqual([]);
       expect(await pendingAnimations(page), 'pending (triggered) animations after a full scroll').toEqual([]);
+    });
+  }
+});
+
+// Every engine these tests run in has scroll-driven animations by now. Safari before 26, Firefox before
+// 159 and Chrome before 115 have not, so Chromium plays them: the page is served with those gates closed.
+test.describe('older engines, without scroll-driven animations', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'played by Chromium');
+  // The changed stylesheets no longer match their CSP hashes.
+  test.use({ reducedMotion: 'no-preference', bypassCSP: true });
+
+  const GATES = /\((animation-timeline|animation-trigger|timeline-trigger|timeline-scope):/g;
+
+  for (const { path, name } of PAGES) {
+    test(`${name} (/${path}) shows everything at once`, async ({ page }) => {
+      let closed = 0;
+      await page.route(
+        (url) => url.pathname.endsWith('/'),
+        async (route) => {
+          const response = await route.fetch();
+          const body = (await response.text()).replace(GATES, (_, property: string) => {
+            closed++;
+            return `(x-${property}:`;
+          });
+          await route.fulfill({ response, body });
+        },
+      );
+      await page.goto(path);
+      expect(closed, 'gates closed').toBeGreaterThan(3);
+      await page.evaluate(() => document.fonts.ready);
+      await expect.poll(() => runningAnimations(page), { timeout: 8000 }).toEqual([]);
+      // Nothing hides, nothing waits for a scroll or a trigger.
+      expect((await finishedState(page, 'static')).problems, 'finished state at load').toEqual([]);
+      expect(await pendingAnimations(page), 'pending (triggered) animations at load').toEqual([]);
     });
   }
 });

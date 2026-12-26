@@ -1,15 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { requireTriggers } from '../helpers/motion-tiers';
 
 // Motion feedback on components (docs/design-system.md §5, §6 catalogue). CSS only: these tests read
 // computed styles and boxes. Navigate relative to baseURL; the base path contains a dot.
 
 const BA = 'intern/interaktion/';
-
-/** The engine has scroll-triggered animations (Chrome, Edge 146+): both halves, as in the gate of motion.css. */
-const triggered = (page: Page) =>
-  page.evaluate(() =>
-    CSS.supports('(animation-trigger: --t play-once) and (timeline-trigger: --t view() entry min(1%, 1px))'),
-  );
 
 const scrollTo = (target: Locator) =>
   target.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -83,7 +78,7 @@ test.describe('before/after', () => {
 
   test('the one-time hint sways and ends at 50 %', async ({ page }) => {
     await page.goto(BA);
-    test.skip(!(await triggered(page)), 'no animation triggers');
+    await requireTriggers(page);
     const ba = page.locator('[data-ba]');
     await expect(ba).toHaveAttribute('data-enhanced', '');
     await scrollTo(ba.locator('.ba__stage'));
@@ -96,7 +91,7 @@ test.describe('before/after', () => {
 
   test('focusing the range stops the hint', async ({ page }) => {
     await page.goto(BA);
-    test.skip(!(await triggered(page)), 'no animation triggers');
+    await requireTriggers(page);
     const ba = page.locator('[data-ba]');
     await expect(ba).toHaveAttribute('data-enhanced', '');
     await ba.locator('.ba__range').focus();

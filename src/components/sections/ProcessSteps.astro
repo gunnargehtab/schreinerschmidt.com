@@ -231,7 +231,7 @@ const Heading = `h${level}` as 'h3' | 'h4';
        * step n appears at n × 180 ms, which is when the line reaches its column. `--sketch-delay`
        * makes the step's drawing wait for its step.
        */
-      @supports (animation-trigger: --t play-once) and (timeline-trigger: --t view() entry min(1%, 1px)) {
+      @supports (animation-trigger: --t play-once) and (timeline-trigger: --t view() entry min(1%, 1px)) and (corner: 0) {
         @container process (inline-size >= 56rem) {
           .process__list {
             timeline-trigger: --process view() entry min(20%, 3.5rem) exit 100%;
