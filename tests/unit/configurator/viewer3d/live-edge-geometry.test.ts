@@ -2,6 +2,7 @@
 // §4.4): the extruded outline in metres, centred like a panel, two groups (caps / Waldkante), the top
 // grain along x at the texture scale, and it follows the seed.
 import fc from 'fast-check';
+import { ShapeUtils, Triangle, Vector2, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { generate } from '../../../../src/lib/configurator/furniture';
 import { LIVE_EDGE_DEV } from '../../../../src/lib/configurator/furniture/live-edge';
@@ -27,6 +28,20 @@ const tableArb: fc.Arbitrary<TableParams> = fc.record({
  * and far below the 40 mm under test. (With 1e-9 the test failed whenever fast-check hit such a width.)
  */
 const FLOAT32 = 1e-6;
+
+/** Three points of this outline lie on one line, so its cap has a triangle without a surface. */
+const COLLINEAR: TableParams = {
+  kind: 'esstisch',
+  length: 1730,
+  width: 700,
+  height: 750,
+  top: 40,
+  edge: 'baumkante',
+  seed: 7,
+  base: 'vierfuss',
+  species: 'eiche',
+  finish: 'natur-geoelt',
+};
 
 const topOf = (p: TableParams): Part => generate(p).parts.find((x) => x.role === 'platte')!;
 
@@ -100,25 +115,45 @@ describe('liveEdgeGeometry', () => {
     );
   });
 
-  it('the top cap faces up, the jitter shifts the UVs by jitter / texMm', () => {
-    const part = topOf({ ...fc.sample(tableArb, 1)[0]!, seed: 7 });
-    const g = liveEdgeGeometry(part, 1000, [0, 0]);
-    const nrm = g.getAttribute('normal');
-    const pos = g.getAttribute('position');
-    const cap = g.groups[0]!;
-    let up = 0;
-    let top = 0;
-    for (let i = cap.start; i < cap.start + cap.count; i++) {
-      if (pos.getY(i) < 0) continue;
-      top++;
-      if (nrm.getY(i) > 0.999) up++;
-    }
-    expect(top).toBeGreaterThan(0);
-    expect(up).toBe(top);
-    const j = liveEdgeGeometry(part, 1000, [250, 400]).getAttribute('uv');
-    const u = g.getAttribute('uv');
-    expect(j.getX(0) - u.getX(0)).toBeCloseTo(0.25, 6);
-    expect(j.getY(0) - u.getY(0)).toBeCloseTo(0.4, 6);
+  it('the top cap faces up and covers the whole outline', () => {
+    fc.assert(
+      fc.property(tableArb, (p) => {
+        const part = topOf(p);
+        const g = liveEdgeGeometry(part, 1000, [0, 0]);
+        const pos = g.getAttribute('position');
+        const nrm = g.getAttribute('normal');
+        const cap = g.groups[0]!;
+        let covered = 0;
+        for (let i = cap.start; i < cap.start + cap.count; i += 3) {
+          if (pos.getY(i) < 0) continue; // the bottom cap
+          const corner = (k: number) => new Vector3().fromBufferAttribute(pos, i + k);
+          const [a, b, c] = [corner(0), corner(1), corner(2)];
+          const area = new Triangle(a, b, c).getArea();
+          covered += area;
+          // Where three outline points lie on one line, the triangle is thinner than its 32-bit positions
+          // can say (0.15 µm at most in 270 000 random tables). Its normal is zero or points anywhere.
+          const longest = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a));
+          if (2 * area <= FLOAT32 * longest) continue;
+          for (const k of [0, 1, 2]) expect(nrm.getY(i + k)).toBeCloseTo(1, 3);
+        }
+        // No hole and no overlap: the triangles are exactly as large as the outline.
+        const outline = Math.abs(ShapeUtils.area(part.outline!.map(([x, y]) => new Vector2(x, y)))) / 1e6;
+        expect(covered / outline).toBeCloseTo(1, 6);
+      }),
+      { examples: [[COLLINEAR]] },
+    );
+  });
+
+  it('the jitter shifts the UVs by jitter / texMm', () => {
+    fc.assert(
+      fc.property(tableArb, (p) => {
+        const part = topOf(p);
+        const u = liveEdgeGeometry(part, 1000, [0, 0]).getAttribute('uv');
+        const j = liveEdgeGeometry(part, 1000, [250, 400]).getAttribute('uv');
+        expect(j.getX(0) - u.getX(0)).toBeCloseTo(0.25, 6);
+        expect(j.getY(0) - u.getY(0)).toBeCloseTo(0.4, 6);
+      }),
+    );
   });
 
   it('follows the seed (tisch_brett): a different seed is a different slab, the same seed the same one', () => {
