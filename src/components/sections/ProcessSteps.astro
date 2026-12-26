@@ -2,8 +2,9 @@
 // "Ablauf" in five steps (docs/design-system.md §5 ProcessSteps). Desktop: five columns on a
 // subgrid under a Maßlinie (ol::before); where `animation-trigger` exists the list is the trigger,
 // the line draws once in 1.2 s and each step appears as the line reaches it. Mobile: a vertical line
-// that follows the reader on a view timeline (a half line is a progress line); each step is its own
-// trigger (motion.css `.reveal`). Everywhere else the full line and all steps are simply there.
+// from number to number (li::before) that follows the reader on view timelines (a half line is a
+// progress line); each step is its own trigger (motion.css `.reveal`). Everywhere else the full line
+// and all steps are simply there.
 import Sketch from '../ui/Sketch.astro';
 import ReviewMark from '../ui/ReviewMark.astro';
 import { isSketchName } from '../../lib/sketch';
@@ -69,17 +70,6 @@ const Heading = `h${level}` as 'h3' | 'h4';
       gap: var(--space-l) 0;
     }
 
-    /* Mobile: a vertical line behind the numbers. */
-    .process__list::before {
-      content: '';
-      position: absolute;
-      inset-block: 0.5rem;
-      inset-inline-start: 1.25rem;
-      inline-size: var(--hairline);
-      background: var(--_line);
-      transform-origin: 50% 0;
-    }
-
     .process__step {
       position: relative;
       display: grid;
@@ -87,6 +77,17 @@ const Heading = `h${level}` as 'h3' | 'h4';
       column-gap: var(--space-s);
       align-items: start;
       min-inline-size: 0;
+    }
+
+    /* Mobile: a vertical line, one piece from each number to the next, so it ends at the last one. */
+    .process__step:not(:last-child)::before {
+      content: '';
+      position: absolute;
+      inset-block: 2.5rem calc(var(--space-l) * -1);
+      inset-inline-start: 1.25rem;
+      inline-size: var(--hairline);
+      background: var(--_line);
+      transform-origin: 50% 0;
     }
 
     .process__no {
@@ -138,8 +139,9 @@ const Heading = `h${level}` as 'h3' | 'h4';
       }
 
       .process__list::before {
+        content: '';
+        position: absolute;
         inset: 0 0 auto 0;
-        inline-size: auto;
         block-size: 0.75rem;
         border-inline: var(--hairline) solid var(--_line);
         background: linear-gradient(var(--_line), var(--_line)) 0 50% / 100% var(--hairline) no-repeat;
@@ -151,6 +153,10 @@ const Heading = `h${level}` as 'h3' | 'h4';
         grid-template-columns: 1fr;
         grid-template-rows: subgrid;
         row-gap: var(--space-2xs);
+      }
+
+      .process__step:not(:last-child)::before {
+        content: none;
       }
 
       .process__no,
@@ -186,7 +192,8 @@ const Heading = `h${level}` as 'h3' | 'h4';
     }
 
     @media (forced-colors: active) {
-      .process__list::before {
+      .process__list::before,
+      .process__step:not(:last-child)::before {
         background-color: CanvasText;
       }
 
@@ -204,25 +211,18 @@ const Heading = `h${level}` as 'h3' | 'h4';
   @layer motion {
     @media (prefers-reduced-motion: no-preference) {
       /*
-       * Mobile, a scene: the vertical line is a progress line. The view timeline is inset to one
-       * row at 70 % of the window height, so the tip of the line stays on that row while the list
-       * scrolls through. (Every page has far more than the remaining 30 % of a window below the
-       * list, so the line always completes.)
+       * Mobile, a scene: the vertical line is a progress line. The view timeline of each piece is
+       * inset to one row at 70 % of the window height, so the tip of the line stays on that row
+       * while the list scrolls through, from piece to piece. (Every page has far more than the
+       * remaining 30 % of a window below the list, so the line always completes.) Desktop has no
+       * pieces: a horizontal line that stopped halfway would be a half-drawn line.
        */
       @supports (animation-timeline: view()) {
-        .process__list::before {
+        .process__step::before {
           animation-name: mass-draw-v;
           animation-timing-function: linear;
           animation-fill-mode: both;
           animation-timeline: view(block 70% 30%);
-        }
-
-        /* Desktop: a horizontal line that stopped halfway would be a half-drawn line. Static. */
-        @container process (inline-size >= 56rem) {
-          .process__list::before {
-            animation-name: none;
-            animation-timeline: auto;
-          }
         }
       }
 

@@ -546,3 +546,93 @@ test.describe('scenes, layout', () => {
     });
   }
 });
+
+test.describe('the process line on a phone', () => {
+  test.use({ reducedMotion: 'no-preference' });
+
+  /** The number boxes and the pieces of the line between them, in viewport px. `tip` = how far a piece is drawn. */
+  const processLine = (page: Page) =>
+    page.evaluate(() => {
+      const steps = [...document.querySelectorAll<HTMLElement>('.process__step')];
+      const numbers = steps.map((step) => {
+        const box = step.querySelector('.process__no')!.getBoundingClientRect();
+        return { top: box.top, bottom: box.bottom };
+      });
+      const pieces = steps.map((step) => {
+        const style = getComputedStyle(step, '::before');
+        if (style.content === 'none' || style.content === 'normal') return null;
+        const top = step.getBoundingClientRect().top + Number.parseFloat(style.top);
+        const height = Number.parseFloat(style.height);
+        const length = style.scale === 'none' ? 1 : Number.parseFloat(style.scale.split(' ')[1] ?? style.scale);
+        return { top, end: top + height, tip: top + height * length };
+      });
+      return { numbers, pieces };
+    });
+
+  test('runs from number to number and ends at the last one @cross-engine', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, '');
+    // Past the list, so that every piece is drawn and every step has been revealed.
+    const end = await page.evaluate(() => {
+      const list = document.querySelector('.process__list')!;
+      return list.getBoundingClientRect().bottom + scrollY - 200;
+    });
+    for (let y = end - 1200; y < end; y += 300) await scrollTo(page, y);
+    await scrollTo(page, end);
+    await expect
+      .poll(async () => {
+        const { numbers, pieces } = await processLine(page);
+        // How far the pieces miss the boxes they connect, start and end, and what is not drawn yet.
+        return pieces.map((piece, i) => {
+          const next = numbers[i + 1];
+          if (!piece) return next ? 'missing' : 'none';
+          if (!next) return 'past the last number';
+          const off = Math.max(
+            Math.abs(piece.top - numbers[i]!.bottom),
+            Math.abs(piece.end - next.top),
+            Math.abs(piece.end - piece.tip),
+          );
+          return off <= 1 ? 'ok' : `off by ${off.toFixed(1)} px`;
+        });
+      })
+      .toEqual(['ok', 'ok', 'ok', 'ok', 'none']);
+  });
+
+  test('takes the text colour when the system forces its colours', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, '');
+    const colours = await page.evaluate(() => ({
+      text: getComputedStyle(document.body).color,
+      canvas: getComputedStyle(document.body).backgroundColor,
+      line: getComputedStyle(document.querySelector('.process__step')!, '::before').backgroundColor,
+    }));
+    expect(colours.text).not.toBe(colours.canvas);
+    expect(colours.line).toBe(colours.text);
+  });
+
+  test('its tip follows the reader at 70 % of the window height', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, '');
+    test.skip(!(await hasScenes(page)), 'needs view timelines');
+    const row = 844 * 0.7;
+    const top = await page.evaluate(() => {
+      return document.querySelector('.process__list')!.getBoundingClientRect().top + scrollY;
+    });
+    for (const px of [150, 420, 700, 980]) {
+      // The row lies `px` below the top of the list. The reveal of the steps has to be over: it moves them.
+      await scrollTo(page, top + px - row);
+      await page.waitForTimeout(500);
+      const { numbers, pieces } = await processLine(page);
+      for (const [i, piece] of pieces.entries()) {
+        if (!piece) continue;
+        const expected = Math.min(Math.max(row, piece.top), piece.end);
+        expect(Math.abs(piece.tip - expected), `piece ${i + 1} at ${px} px`).toBeLessThanOrEqual(2);
+      }
+      expect(
+        numbers.some((n) => n.top < row),
+        'the row is inside the list',
+      ).toBe(true);
+    }
+  });
+});

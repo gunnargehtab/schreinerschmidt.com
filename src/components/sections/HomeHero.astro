@@ -281,11 +281,16 @@ const [mobileAvif, mobileWebp, desktopAvif, desktopWebp, fallback] = await Promi
       object-fit: cover;
     }
 
-    /* Annotations: Maßlinien in the content column, over the photo; pointer-events stay off. */
+    /*
+     * Annotations: Maßlinien in the content column, over the photo; pointer-events stay off. The
+     * photo is the same in both themes, so they keep the light colours in both: the pale red of the
+     * dark theme disappears on wood.
+     */
     .hero__annotations {
       grid-column: content;
       grid-row: 1;
       position: relative;
+      color-scheme: light;
       pointer-events: none;
     }
 

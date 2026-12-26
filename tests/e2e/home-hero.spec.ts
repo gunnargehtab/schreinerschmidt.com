@@ -131,6 +131,25 @@ test.describe('home hero @cross-engine', () => {
     await expect.poll(async () => drawn((await headlineMass(page)).scale), { timeout: 5000 }).toBe(true);
   });
 
+  test('the annotations keep their colours on the photo in the dark theme', async ({ page }) => {
+    const colours = async (colorScheme: 'light' | 'dark') => {
+      await page.emulateMedia({ colorScheme });
+      await page.goto('');
+      return page.evaluate(() => {
+        const background = (selector: string) => getComputedStyle(document.querySelector(selector)!).backgroundColor;
+        return {
+          page: background('body'),
+          line: background('.hero__annotations .mass__line'),
+          label: background('.hero__annotations .mass__label'),
+        };
+      });
+    };
+    const light = await colours('light');
+    const dark = await colours('dark');
+    expect(dark.page, 'the dark theme is on').not.toBe(light.page);
+    expect(dark).toEqual({ ...light, page: dark.page });
+  });
+
   test('counters show their final figures as real text', async ({ page }) => {
     await page.goto('');
     const stats = page.locator('.stat');

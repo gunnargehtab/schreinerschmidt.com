@@ -180,7 +180,10 @@ const finishedState = (page: Page, mode: Mode): Promise<Finished> =>
       check('.hero__title em', (s) =>
         s.opacity !== '1' ? `opacity ${s.opacity}` : !unit(s.translate) ? `translate ${s.translate}` : noAnim(s, true),
       );
-      check('.process__list', (s) => (!unit(s.scale) ? `scale ${s.scale}` : noAnim(s, true)), '::before');
+      // The desktop Maßlinie belongs to the list, the pieces of the vertical line to the steps.
+      for (const sel of ['.process__list', '.process__step']) {
+        check(sel, (s) => (!unit(s.scale) ? `scale ${s.scale}` : noAnim(s, true)), '::before');
+      }
       check('.stat__value:not(.stat__value--static)', (s, el) => {
         const to = s.getPropertyValue('--to').trim();
         const n = s.getPropertyValue('--n').trim();
