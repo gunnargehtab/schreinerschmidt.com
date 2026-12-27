@@ -25,6 +25,7 @@
 import type { Context, Hono, MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { getCookie } from 'hono/cookie';
+import { routePath } from 'hono/route';
 import type { AppDeps } from '../app';
 import { fallDaten, vorbelegteAnnahmen } from '../fall-daten';
 import { berlinJahr } from '../format';
@@ -71,7 +72,7 @@ export function reviewRoutes(app: Hono, d: AppDeps, clientIp: (c: Context) => st
   const pinLimiter = new RateLimiter(clock, PIN_LIMIT);
 
   const antwort = (c: Context, status: Status4xx | 200, body: string, code: string, fall?: string): Response => {
-    log.info('angebot', { route: c.req.routePath, method: c.req.method, status, code, ...(fall ? { fall } : {}) });
+    log.info('angebot', { route: routePath(c), method: c.req.method, status, code, ...(fall ? { fall } : {}) });
     return c.html(body, status);
   };
   const fehler = (c: Context, status: 403 | 404 | 410 | 413 | 415 | 429 | 500, code: string): Response =>
@@ -161,7 +162,7 @@ export function reviewRoutes(app: Hono, d: AppDeps, clientIp: (c: Context) => st
         datum: clock.now(),
         vorschau: true,
       });
-      log.info('angebot', { route: c.req.routePath, method: 'GET', status: 200, code: 'pdf', fall: fall.id });
+      log.info('angebot', { route: routePath(c), method: 'GET', status: 200, code: 'pdf', fall: fall.id });
       return c.body(new Uint8Array(pdf), 200, {
         'Content-Type': 'application/pdf',
         'Content-Disposition': `inline; filename="Vorschau-${PDF.dateiname(fall.kurz)}"`,
@@ -185,7 +186,7 @@ export function reviewRoutes(app: Hono, d: AppDeps, clientIp: (c: Context) => st
     if (!pinPasst(config.ownerPin, p.get('pin') ?? '')) {
       return antwort(c, 401, pinSeite(z.fall.id, z.token, PIN.falsch), 'pin_wrong', z.fall.id);
     }
-    log.info('angebot', { route: c.req.routePath, method: 'POST', status: 303, code: 'pin_ok', fall: z.fall.id });
+    log.info('angebot', { route: routePath(c), method: 'POST', status: 303, code: 'pin_ok', fall: z.fall.id });
     c.header('Set-Cookie', sitzungsCookie(neueSitzung(config.sessionSecret, clock.now())));
     return c.redirect(seitenLink(z.fall.id, z.token), 303);
   });
