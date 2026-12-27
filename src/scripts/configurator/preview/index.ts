@@ -54,6 +54,12 @@ import { paramsFromValues } from './params';
 export { faecherRange, paramsFromValues } from './params';
 /** For ./info.ts: through this entry, so the describe modules stay in this chunk instead of a shared one. */
 export { describe };
+/**
+ * For the print drawing (drawing/elevation), which shares these with the preview and finds them in this
+ * chunk. Every name it takes has to be an export of this entry: for any other one the bundler (Vite 8.4)
+ * wraps the whole module in a namespace object, 0.2 KB gz.
+ */
+export { escapeXml, layout, project, r1, renderScreen, VIEW_LABEL, wrap } from '../../../lib/configurator/drawing/svg';
 
 /** The Build of the values, or null for bett/andere and other project types. */
 export async function buildFor(v: Values): Promise<Build | null> {
