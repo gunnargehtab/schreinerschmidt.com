@@ -629,7 +629,7 @@ No framework; custom elements and event delegation.
     - an unknown path → 404;
     - POST → 405.
 - **`quality.yml`** (weekly and manual): audit build → Lighthouse (median of 3, mobile) plus external link checks; reports uploaded as artifacts.
-- **`dependabot.yml`:** npm weekly, with Astro packages grouped and `typescript >= 7` ignored; Actions monthly.
+- **`dependabot.yml`:** npm weekly for the site and `assistant/`, with Astro packages and the backend's small updates grouped and `typescript >= 7` ignored; Actions monthly.
 - **One-time setup (Phase 0, confirm with the user first):**
   1. **Git identity.** None is configured. Use a repo-local identity, e.g. the GitHub noreply address.
   2. **Remote URL.** `git remote set-url origin https://github.com/gunnargehtab/schreinerschmidt.com.git`, fixing the old repo name.

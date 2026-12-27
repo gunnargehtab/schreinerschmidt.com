@@ -13,6 +13,23 @@ updates:
       - dependency-name: 'typescript'
         versions:
           - '>= 7'
+  # The enquiry backend (docs/angebot.md). One pull request a week for all small updates, major versions
+  # one by one. New releases wait 14 days; security updates do not.
+  - package-ecosystem: npm
+    directory: /assistant
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    groups:
+      backend:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      - dependency-name: 'typescript'
+        versions:
+          - '>= 7'
   - package-ecosystem: github-actions
     directory: /
     schedule:

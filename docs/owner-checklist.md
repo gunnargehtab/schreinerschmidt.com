@@ -6,6 +6,7 @@ The demo runs with placeholders that are clearly flagged. Each item below must b
 - [ ] OK to publish the demo, with his photos and data, at a public but noindexed URL (GitHub Pages)?
 - [ ] Are the 2010–2012 photos (Fujifilm, 800 px) projects of the Schreinerei Schmidt?
 - [ ] Do the draft groupings of the 15 reference projects belong together? (`docs/architecture.md` §6)
+- [ ] Year, place and wood for the eight projects with a page of their own. Until then their title block shows little more than the title; only „Eichenstufen und schwarzer Handlauf“ names its wood (oak). The answers go into `src/content/projects/*.md` (`year`, `location`, `woods`).
 - [ ] Team photo (Team1.jpg): consent from the people shown.
 - [ ] Portrait ulf_schmidt.jpg: may it be used?
 - [ ] PaX AG photos (5, incl. Braubachstraße and the Neorenaissance Haustür): does he have marketing rights as a dealer? Default: excluded.
