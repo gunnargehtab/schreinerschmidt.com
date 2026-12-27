@@ -5,6 +5,7 @@ import { isIP } from 'node:net';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { routePath } from 'hono/route';
 import { ERROR_MSG, cors, createResponder, handleAnfrage } from './anfrage';
 import { BODY_LIMIT } from './attachments';
 import type { Config } from './config';
@@ -145,7 +146,7 @@ export function createApp(d: AppDeps): Hono {
 
   app.notFound((c) => c.text('Not found', 404));
   app.onError((err, c) => {
-    d.log.error('unhandled', { route: c.req.routePath, code: errorCode(err) });
+    d.log.error('unhandled', { route: routePath(c), code: errorCode(err) });
     return c.json({ success: false, error: 'network', error_msg: ERROR_MSG.internal }, 500);
   });
   return app;
