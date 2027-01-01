@@ -50,7 +50,7 @@
     "@types/node": "26.6.6",
     "@types/three": "0.187.0",
     "chrome-launcher": "1.2.3",
-    "fast-check": "4.11.0",
+    "fast-check": "5.0.1",
     "html-validate": "11.30.0",
     "lighthouse": "13.9.1",
     "linkinator": "8.1.0",
